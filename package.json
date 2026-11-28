@@ -1,0 +1,22 @@
+{
+  "name": "dealforge",
+  "version": "1.0.0",
+  "description": "DEALFORGE - Unified B2B Agency & Client Collaboration SaaS Platform",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node backend/server.js",
+    "test": "node tests/integration.test.js",
+    "build:frontend": "cd frontend && npm install && npm run build",
+    "seed": "node -e \"require('./database/db').seedInitialData(); console.log('Database seeded successfully')\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1"
+  }
+}
