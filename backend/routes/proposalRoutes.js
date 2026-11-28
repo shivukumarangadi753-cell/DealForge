@@ -11,5 +11,7 @@ router.put('/:id', authenticateToken, requireRole('agency'), proposalController.
 router.post('/:id/send', authenticateToken, requireRole('agency'), proposalController.sendProposal);
 router.post('/:id/decision', authenticateToken, requireRole('client'), proposalController.recordDecision);
 router.post('/:id/check-completeness', authenticateToken, proposalController.checkCompleteness);
+router.post('/:id/generate-questions', authenticateToken, proposalController.generateProposalQuestions);
+router.post('/generate-questions', authenticateToken, proposalController.generateProposalQuestions);
 
 module.exports = router;

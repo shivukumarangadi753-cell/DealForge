@@ -479,8 +479,25 @@ async function runTests() {
     assert.strictEqual(blockedRes.data.error.code, 'FORBIDDEN');
   })();
 
+  // 25. AI Proposal Probing Questions Generation from Description
+  await test('25. AI Model trained to generate probing questions from proposal request description', async () => {
+    const res = await request('/ai/proposals/generate-questions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${agencyToken}` },
+      body: JSON.stringify({
+        projectTitle: 'Telehealth Medical Appointment Platform',
+        description: 'Build a patient consultation portal where doctors can prescribe medications, process Stripe payments, and access medical records.',
+      }),
+    });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.success, true);
+    assert(res.data.data.questions.length >= 5);
+    assert(res.data.data.questions.some(q => q.category.includes('Compliance') || q.category.includes('Integrations') || q.category.includes('Payments')));
+    assert(res.data.data.questions[0].rationale);
+  })();
+
   console.log('\n====================================================');
-  console.log(`🎉 TEST SUMMARY: ${passed} PASSED | ${failed} FAILED (Total 24)`);
+  console.log(`🎉 TEST SUMMARY: ${passed} PASSED | ${failed} FAILED (Total ${passed + failed})`);
   console.log('====================================================');
 
   server.close();

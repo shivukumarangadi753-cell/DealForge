@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const { store, saveDevStore } = require('../../database/db');
 const { analyzeProposal } = require('../../ai/completeness_checker/completenessService');
+const { generateDiscoveryQuestions } = require('../../ai/question_generator/proposalQuestionService');
 
 async function createProposal(req, res) {
   try {
@@ -463,6 +464,42 @@ async function checkCompleteness(req, res) {
   }
 }
 
+async function generateProposalQuestions(req, res) {
+  try {
+    const { id } = req.params;
+    let description = req.body.description;
+    let projectTitle = req.body.projectTitle;
+
+    if (id && id !== 'ad-hoc') {
+      const proposal = store.proposals.find(p => p.id === id);
+      if (proposal) {
+        description = `${proposal.description || ''}\n${proposal.scope || ''}`;
+        projectTitle = proposal.project_title;
+      }
+    }
+
+    if (!description || !description.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'Description is required to generate questions.' },
+      });
+    }
+
+    const result = await generateDiscoveryQuestions(description, projectTitle);
+    return res.status(200).json({
+      success: true,
+      message: 'Discovery probing questions generated successfully.',
+      data: result,
+    });
+  } catch (err) {
+    console.error('[Generate Questions Error]', err);
+    return res.status(500).json({
+      success: false,
+      error: { code: 'AI_ERROR', message: err.message },
+    });
+  }
+}
+
 module.exports = {
   createProposal,
   listProposals,
@@ -471,4 +508,5 @@ module.exports = {
   sendProposal,
   recordDecision,
   checkCompleteness,
+  generateProposalQuestions,
 };

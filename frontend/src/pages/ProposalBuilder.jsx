@@ -40,6 +40,37 @@ export default function ProposalBuilder() {
   // Step 2: Overview
   const [description, setDescription] = useState('');
   const [businessObjectives, setBusinessObjectives] = useState('');
+  const [generatingQuestions, setGeneratingQuestions] = useState(false);
+  const [aiQuestions, setAiQuestions] = useState(null);
+
+  const handleGenerateQuestionsFromDesc = async () => {
+    if (!description.trim()) {
+      showToast('Please type a project description first to analyze.', 'error');
+      return;
+    }
+    setGeneratingQuestions(true);
+    try {
+      const res = await api.generateProposalQuestions({
+        description: `${projectTitle}\n${description}`,
+        projectTitle,
+      });
+      if (res.success && res.data) {
+        setAiQuestions(res.data);
+        showToast(`AI generated ${res.data.questionCount} probing questions from description!`, 'success');
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to generate questions', 'error');
+    } finally {
+      setGeneratingQuestions(false);
+    }
+  };
+
+  const handleCopyQuestions = () => {
+    if (!aiQuestions?.questions) return;
+    const text = aiQuestions.questions.map((q, i) => `${i + 1}. [${q.category}] ${q.question}\n   (Why: ${q.rationale})`).join('\n\n');
+    navigator.clipboard.writeText(text);
+    showToast('Copied probing questions to clipboard!', 'info');
+  };
 
   // Step 3: Scope & Exclusions
   const [scope, setScope] = useState('');
@@ -275,19 +306,100 @@ export default function ProposalBuilder() {
         {/* Step 2: Project Overview */}
         {currentStep === 2 && (
           <div>
-            <h3 className="card-title" style={{ marginBottom: '1.25rem' }}>Step 2: Project Overview & Business Goals</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <h3 className="card-title">Step 2: Project Overview & Business Goals</h3>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-primary"
+                onClick={handleGenerateQuestionsFromDesc}
+                disabled={generatingQuestions || !description.trim()}
+                title="AI analyzes description to generate probing questions to ask the client"
+              >
+                <Sparkles size={15} color="var(--primary-blue)" />
+                {generatingQuestions ? 'Analyzing Description...' : 'Ask AI Probing Questions'}
+              </button>
+            </div>
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-                  Executive Project Summary
+                  Executive Project Summary & Client Request Description *
                 </label>
                 <textarea
                   rows={4}
-                  placeholder="Summarize the core technical problem and overall solution vision."
+                  placeholder="Paste or summarize the client's proposal request, background problem, and technical goals."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
+
+              {/* AI Discovery Question Panel */}
+              {aiQuestions && (
+                <div style={{
+                  backgroundColor: '#F0F9FF',
+                  border: '1px solid #BAE6FD',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1.25rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.875rem'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Sparkles size={16} color="var(--primary-blue)" />
+                      <strong style={{ fontSize: '0.875rem', color: '#0369A1' }}>
+                        AI Generated Discovery Questions ({aiQuestions.questionCount} Questions)
+                      </strong>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={handleCopyQuestions}
+                        style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
+                      >
+                        Copy for Client Call
+                      </button>
+                    </div>
+                  </div>
+
+                  <p style={{ fontSize: '0.8125rem', color: '#0C4A6E', lineHeight: 1.5 }}>
+                    {aiQuestions.summary}
+                  </p>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                    {aiQuestions.questions.map((q, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid #E0F2FE',
+                          borderRadius: 'var(--radius-sm)',
+                          padding: '0.75rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.25rem'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <span style={{ fontWeight: 700, fontSize: '0.8125rem', color: 'var(--deep-navy)' }}>
+                            {idx + 1}. {q.question}
+                          </span>
+                          <span className={`badge ${
+                            q.priority === 'Critical' ? 'badge-error' :
+                            q.priority === 'High' ? 'badge-warning' : 'badge-info'
+                          }`} style={{ fontSize: '0.6875rem' }}>
+                            {q.priority}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          <strong>Category:</strong> {q.category} • <em>Why ask: {q.rationale}</em>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>

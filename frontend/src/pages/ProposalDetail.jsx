@@ -31,6 +31,25 @@ export default function ProposalDetail() {
   const [proposal, setProposal] = useState(null);
   const [otpOpen, setOtpOpen] = useState(false);
   const [decisionPending, setDecisionPending] = useState(null);
+  const [questionsModalOpen, setQuestionsModalOpen] = useState(false);
+  const [generatedQuestions, setGeneratedQuestions] = useState(null);
+  const [fetchingQuestions, setFetchingQuestions] = useState(false);
+
+  const handleFetchQuestions = async () => {
+    setQuestionsModalOpen(true);
+    if (generatedQuestions) return;
+    setFetchingQuestions(true);
+    try {
+      const res = await api.getProposalQuestionsById(id);
+      if (res.success && res.data) {
+        setGeneratedQuestions(res.data);
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to generate questions', 'error');
+    } finally {
+      setFetchingQuestions(false);
+    }
+  };
 
   useEffect(() => {
     async function loadProposal() {
@@ -158,6 +177,10 @@ export default function ProposalDetail() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-secondary" onClick={handleFetchQuestions}>
+            <Sparkles size={16} color="var(--primary-blue)" /> AI Probing Questions
+          </button>
+
           <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
             <Printer size={16} /> Print / Export PDF
           </button>
@@ -363,6 +386,61 @@ export default function ProposalDetail() {
           )}
         </div>
       </div>
+
+      {/* Modal: AI Probing Questions from Description */}
+      <Modal isOpen={questionsModalOpen} onClose={() => setQuestionsModalOpen(false)} title="AI Discovery Probing Questions" maxWidth="680px">
+        {fetchingQuestions ? (
+          <div style={{ textAlign: 'center', padding: '2rem' }}>
+            <Sparkles size={32} color="var(--primary-blue)" style={{ margin: '0 auto 1rem', animation: 'spin 2s linear infinite' }} />
+            <p style={{ color: 'var(--text-secondary)' }}>Analyzing proposal description and architecture boundaries...</p>
+          </div>
+        ) : generatedQuestions ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ backgroundColor: '#F0F9FF', border: '1px solid #BAE6FD', padding: '0.875rem', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.8125rem', color: '#0369A1', marginBottom: '0.25rem' }}>
+                AI Discovery Scope Assessment ({generatedQuestions.questionCount} Questions)
+              </div>
+              <p style={{ fontSize: '0.8125rem', color: '#0C4A6E' }}>{generatedQuestions.summary}</p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '420px', overflowY: 'auto' }}>
+              {generatedQuestions.questions.map((q, idx) => (
+                <div key={idx} style={{ padding: '0.75rem', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--bg-subtle)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+                    <strong style={{ fontSize: '0.8125rem', color: 'var(--deep-navy)' }}>{idx + 1}. {q.question}</strong>
+                    <span className={`badge ${
+                      q.priority === 'Critical' ? 'badge-error' :
+                      q.priority === 'High' ? 'badge-warning' : 'badge-info'
+                    }`} style={{ fontSize: '0.6875rem' }}>
+                      {q.priority}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    Category: <strong>{q.category}</strong> • <em>Why ask: {q.rationale}</em>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  const text = generatedQuestions.questions.map((q, i) => `${i + 1}. [${q.category}] ${q.question}\n   (Why: ${q.rationale})`).join('\n\n');
+                  navigator.clipboard.writeText(text);
+                  showToast('Questions copied to clipboard!', 'info');
+                }}
+              >
+                Copy for Client Email
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setQuestionsModalOpen(false)}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
 
       {/* Simulated 6-digit OTP Modal for client proposal authorization */}
       <OtpModal

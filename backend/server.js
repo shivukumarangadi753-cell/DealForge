@@ -70,11 +70,26 @@ app.use('/api/users', userRoutes);
 
 // Direct Completeness Route (API contract: /api/ai/completeness/analyze)
 const { analyzeProposal } = require('../ai/completeness_checker/completenessService');
+const { generateDiscoveryQuestions } = require('../ai/question_generator/proposalQuestionService');
 const { authenticateToken } = require('./middleware/auth');
 app.post('/api/ai/completeness/analyze', authenticateToken, async (req, res) => {
   try {
     const analysis = await analyzeProposal(req.body);
     return res.status(200).json({ success: true, data: analysis });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: { code: 'AI_ERROR', message: err.message } });
+  }
+});
+
+// Direct Probing Questions Route from Description
+app.post('/api/ai/proposals/generate-questions', authenticateToken, async (req, res) => {
+  try {
+    const { description, projectTitle } = req.body;
+    if (!description || !description.trim()) {
+      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Description is required' } });
+    }
+    const questions = await generateDiscoveryQuestions(description, projectTitle);
+    return res.status(200).json({ success: true, data: questions });
   } catch (err) {
     return res.status(500).json({ success: false, error: { code: 'AI_ERROR', message: err.message } });
   }

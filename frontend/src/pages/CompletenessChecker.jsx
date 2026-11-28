@@ -27,6 +27,7 @@ export default function CompletenessChecker() {
 
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
+  const [discoveryQuestions, setDiscoveryQuestions] = useState(null);
 
   useEffect(() => {
     async function loadProposals() {
@@ -56,9 +57,11 @@ export default function CompletenessChecker() {
     const idToUse = overrideId || selectedProposalId;
     setAnalyzing(true);
     setResult(null);
+    setDiscoveryQuestions(null);
 
     try {
       let res;
+      let qRes;
       if (useCustom) {
         if (!customText.trim()) {
           showToast('Please enter proposal text to evaluate.', 'error');
@@ -75,6 +78,13 @@ export default function CompletenessChecker() {
           payment_milestones: [],
           terms: customText,
         });
+
+        try {
+          qRes = await api.generateProposalQuestions({
+            description: customText,
+            projectTitle: 'Custom Proposal Draft',
+          });
+        } catch (e) {}
       } else {
         if (!idToUse) {
           showToast('Please select a proposal to audit.', 'error');
@@ -82,10 +92,16 @@ export default function CompletenessChecker() {
           return;
         }
         res = await api.checkProposalCompleteness(idToUse);
+        try {
+          qRes = await api.getProposalQuestionsById(idToUse);
+        } catch (e) {}
       }
 
       if (res.success && res.data) {
         setResult(res.data);
+        if (qRes?.success && qRes?.data?.questions) {
+          setDiscoveryQuestions(qRes.data);
+        }
         showToast('Completeness audit complete!', 'success');
       }
     } catch (err) {
@@ -306,12 +322,51 @@ export default function CompletenessChecker() {
             </div>
 
             <div className="card">
-              <h3 className="card-title" style={{ marginBottom: '1rem' }}>Recommended Questions for Client</h3>
-              <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.625rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                {(result.recommendedQuestions || []).map((q, idx) => (
-                  <li key={idx} style={{ lineHeight: 1.5 }}>{q}</li>
-                ))}
-              </ul>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h3 className="card-title">AI Discovery Probing Questions</h3>
+                {discoveryQuestions && (
+                  <span className="badge badge-info" style={{ fontSize: '0.6875rem' }}>
+                    {discoveryQuestions.questionCount} Questions
+                  </span>
+                )}
+              </div>
+
+              {discoveryQuestions ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {discoveryQuestions.questions.map((q, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '0.625rem 0.75rem',
+                        border: '1px solid var(--border-light)',
+                        borderRadius: 'var(--radius-sm)',
+                        backgroundColor: 'var(--bg-subtle)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                        <span style={{ fontWeight: 700, fontSize: '0.8125rem', color: 'var(--deep-navy)' }}>
+                          {idx + 1}. {q.question}
+                        </span>
+                        <span className={`badge ${
+                          q.priority === 'Critical' ? 'badge-error' :
+                          q.priority === 'High' ? 'badge-warning' : 'badge-info'
+                        }`} style={{ fontSize: '0.625rem', flexShrink: 0 }}>
+                          {q.priority}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        <strong>{q.category}</strong>: <em>Why ask: {q.rationale}</em>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.625rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
+                  {(result.recommendedQuestions || []).map((q, idx) => (
+                    <li key={idx} style={{ lineHeight: 1.5 }}>{q}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 

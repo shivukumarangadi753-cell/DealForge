@@ -87,6 +87,8 @@ export const api = {
   sendProposal: (id) => request(`/proposals/${id}/send`, { method: 'POST' }),
   recordProposalDecision: (id, payload) => request(`/proposals/${id}/decision`, { method: 'POST', body: JSON.stringify(payload) }),
   checkProposalCompleteness: (id, payload = {}) => request(`/proposals/${id}/check-completeness`, { method: 'POST', body: JSON.stringify(payload) }),
+  generateProposalQuestions: (payload) => request('/proposals/generate-questions', { method: 'POST', body: JSON.stringify(payload) }),
+  getProposalQuestionsById: (id) => request(`/proposals/${id}/generate-questions`, { method: 'POST' }),
 
   // Deal Rooms
   createDealRoom: (payload) => request('/deal-rooms', { method: 'POST', body: JSON.stringify(payload) }),
