@@ -54,6 +54,7 @@ const initialStore = {
   change_requests: [],
   project_updates: [],
   subscriptions: [],
+  completeness_analyses: [],
 };
 
 let store = { ...initialStore };

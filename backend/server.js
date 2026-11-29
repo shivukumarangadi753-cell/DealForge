@@ -12,6 +12,7 @@ const fs = require('fs');
 
 // Database initialization
 const db = require('../database/db');
+const { store, saveDevStore } = db;
 
 // Route imports
 const authRoutes = require('./routes/authRoutes');
