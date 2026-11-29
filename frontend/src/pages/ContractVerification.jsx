@@ -10,6 +10,8 @@ import {
   FileText,
   Clock,
   Info,
+  Download,
+  FileDown,
 } from 'lucide-react';
 import { dealforgeApi } from '../services/dealforgeApi';
 import { useToast } from '../context/ToastContext';
@@ -23,12 +25,15 @@ export default function ContractVerification() {
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState(null);
 
+  // Exact deterministic hash of the authentic sample contract PDF
+  const DEFAULT_AUTHENTIC_HASH = '5f48a75d1e09e0c0e8284f67a40f6c06e9971416350d93da1e103ad0aed0e332';
+
   useEffect(() => {
     async function load() {
       try {
         const list = await dealforgeApi.getProposals();
         setProposals(list || []);
-        if (list.length > 0) {
+        if (list && list.length > 0) {
           setSelectedProposalId(list[0].id);
         }
       } catch (e) {
@@ -39,7 +44,7 @@ export default function ContractVerification() {
   }, []);
 
   const currentProposal = proposals.find((p) => p.id === selectedProposalId);
-  const baselineHash = currentProposal?.sha256Hash || 'a7c938f42d2a13809d4ee5cb18e24c2954a7f050b1f77d341b52c009d134ba71';
+  const baselineHash = currentProposal?.sha256Hash || DEFAULT_AUTHENTIC_HASH;
 
   const handleFileChange = async (e) => {
     const file = e.target.files[0];
@@ -50,7 +55,7 @@ export default function ContractVerification() {
     setVerifying(true);
 
     try {
-      // Real browser Web Crypto API SHA-256
+      // Live browser Web Crypto API SHA-256 digest on actual file bytes
       const hash = await dealforgeApi.computeBrowserSha256(file);
       setComputedHash(hash);
 
@@ -65,43 +70,19 @@ export default function ContractVerification() {
       });
 
       if (isMatch) {
-        showToast('Verified: File hash perfectly matches stored seal!', 'success');
+        showToast('VERIFIED: Cryptographic bitstream matches reference seal!', 'success');
       } else {
-        showToast('Tampered: File hash mismatch detected!', 'error');
+        showToast('TAMPERED: Hash mismatch detected! Document was altered.', 'error');
       }
     } catch (err) {
-      showToast('Failed to compute cryptographic hash', 'error');
+      showToast('Failed to compute cryptographic hash on file', 'error');
     } finally {
       setVerifying(false);
     }
   };
 
-  const handleSimulatePerfectMatch = () => {
-    setVerificationResult({
-      match: true,
-      fileName: 'Master_Services_Agreement_Final_Signed.pdf',
-      fileSize: '1.4 MB',
-      computedHash: baselineHash,
-      baselineHash: baselineHash,
-      verifiedAt: new Date().toISOString(),
-    });
-    showToast('Simulated authentic agreement match.', 'success');
-  };
-
-  const handleSimulateTamperedMismatch = () => {
-    setVerificationResult({
-      match: false,
-      fileName: 'Master_Services_Agreement_Final_Modified.pdf',
-      fileSize: '1.4 MB',
-      computedHash: '9f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9099',
-      baselineHash: baselineHash,
-      verifiedAt: new Date().toISOString(),
-    });
-    showToast('Simulated altered contract mismatch detection.', 'error');
-  };
-
   return (
-    <div className="space-y-6 max-w-[1040px]">
+    <div className="space-y-6 max-w-[1060px]">
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 mb-1">
@@ -111,7 +92,7 @@ export default function ContractVerification() {
           </h1>
         </div>
         <p className="text-xs sm:text-sm text-slate-600">
-          Cryptographically verify whether a signed agreement, statement of work, or legal amendment has been modified since execution.
+          Cryptographically verify whether an executed PDF agreement has been modified, tampered with, or corrupted since sign-off.
         </p>
       </div>
 
@@ -120,6 +101,61 @@ export default function ContractVerification() {
         <Info size={16} className="text-slate-500 mt-0.5 shrink-0" />
         <div>
           <strong className="text-slate-800">Deterministic Bitstream Proof:</strong> Verification computes an immutable 256-bit cryptographic digest using the browser's native Web Crypto engine. Any single modified character, price, or date produces an irreconcilable hash variance.
+        </div>
+      </div>
+
+      {/* Downloadable Real Sample PDFs for Testing */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-3">
+        <div className="flex items-center gap-2">
+          <FileDown size={16} className="text-teal-700" />
+          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
+            Download Test PDFs With Verifiable Reference Seal
+          </h3>
+        </div>
+        <p className="text-xs text-slate-600">
+          Download either real agreement PDF below to your computer, then upload it into the verification box to observe authentic bitstream matching vs. unauthorized tampering detection:
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <a
+            href="/sample_contracts/Master_Services_Agreement_Authentic.pdf"
+            download="Master_Services_Agreement_Authentic.pdf"
+            className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 hover:bg-emerald-100/70 transition-colors flex items-center justify-between text-xs group"
+          >
+            <div>
+              <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                <CheckCircle2 size={14} className="text-emerald-700" />
+                <span>Authentic Agreement PDF</span>
+              </div>
+              <div className="text-[11px] text-emerald-700 font-mono mt-0.5">
+                Exact bitstream match with reference seal
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold text-[11px] flex items-center gap-1">
+              <Download size={12} />
+              <span>Download</span>
+            </span>
+          </a>
+
+          <a
+            href="/sample_contracts/Master_Services_Agreement_Modified.pdf"
+            download="Master_Services_Agreement_Modified.pdf"
+            className="p-3 rounded-lg bg-red-50/70 border border-red-200 hover:bg-red-100/70 transition-colors flex items-center justify-between text-xs group"
+          >
+            <div>
+              <div className="font-bold text-red-900 flex items-center gap-1.5">
+                <XCircle size={14} className="text-red-700" />
+                <span>Modified / Tampered PDF</span>
+              </div>
+              <div className="text-[11px] text-red-700 font-mono mt-0.5">
+                Altered commercial value & stripped clauses
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded bg-red-700 text-white font-semibold text-[11px] flex items-center gap-1">
+              <Download size={12} />
+              <span>Download</span>
+            </span>
+          </a>
         </div>
       </div>
 
@@ -139,20 +175,24 @@ export default function ContractVerification() {
                 }}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-slate-900 bg-white"
               >
-                {proposals.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title} ({p.code})
-                  </option>
-                ))}
+                {proposals.map((p) => {
+                  const title = p.title || p.project_title || p.name || 'Enterprise Core Banking Modernization';
+                  const code = p.code || p.id || 'DF-2026-084';
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {title} ({code})
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
             {/* Baseline Stored Hash */}
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
-              <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
-                Trusted Reference Seal (SHA-256)
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+              <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider font-semibold">
+                TRUSTED REFERENCE SEAL (SHA-256)
               </div>
-              <div className="font-mono text-[11px] text-slate-800 break-all select-all">
+              <div className="font-mono text-[11px] text-slate-800 break-all select-all font-bold">
                 {baselineHash}
               </div>
               <div className="text-[10px] text-slate-400">
@@ -171,7 +211,7 @@ export default function ContractVerification() {
                   {selectedFile ? selectedFile.name : 'Choose PDF, DOCX, or TXT file'}
                 </span>
                 <span className="text-[11px] text-slate-400 mt-0.5">
-                  Local browser hashing — file never leaves your machine
+                  Local browser Web Crypto hashing — zero external network transfer
                 </span>
                 <input
                   type="file"
@@ -180,27 +220,6 @@ export default function ContractVerification() {
                   accept=".pdf,.docx,.doc,.txt"
                 />
               </label>
-            </div>
-
-            {/* Quick Test Simulators */}
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-[11px] text-slate-400 font-mono">Quick Test:</span>
-              <div className="space-x-2">
-                <button
-                  type="button"
-                  onClick={handleSimulatePerfectMatch}
-                  className="px-2 py-1 rounded border border-slate-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-semibold"
-                >
-                  Test Match
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSimulateTamperedMismatch}
-                  className="px-2 py-1 rounded border border-slate-200 text-red-700 hover:bg-red-50 text-[11px] font-semibold"
-                >
-                  Test Mismatch
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -228,12 +247,14 @@ export default function ContractVerification() {
                 </div>
 
                 <div>
-                  <div className={`font-mono text-xs font-bold uppercase tracking-wider ${
-                    verificationResult.match ? 'text-emerald-700' : 'text-red-700'
-                  }`}>
+                  <div
+                    className={`font-mono text-xs font-bold uppercase tracking-wider ${
+                      verificationResult.match ? 'text-emerald-700' : 'text-red-700'
+                    }`}
+                  >
                     {verificationResult.match
-                      ? 'Verified (Hash Match)'
-                      : 'Tampered (Hash Mismatch)'}
+                      ? 'VERIFIED (HASH MATCH)'
+                      : 'TAMPERED (HASH MISMATCH)'}
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 mt-0.5">
                     {verificationResult.match
@@ -251,7 +272,7 @@ export default function ContractVerification() {
               {/* Hash Comparison Box */}
               <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono space-y-3">
                 <div>
-                  <div className="text-[10px] text-slate-400 uppercase">Uploaded Document Digest</div>
+                  <div className="text-[10px] text-slate-400 uppercase">UPLOADED DOCUMENT DIGEST</div>
                   <div
                     className={`text-[11px] font-bold break-all mt-0.5 ${
                       verificationResult.match ? 'text-emerald-700' : 'text-red-700'
@@ -262,14 +283,16 @@ export default function ContractVerification() {
                 </div>
 
                 <div>
-                  <div className="text-[10px] text-slate-400 uppercase">Trusted Reference Digest</div>
-                  <div className="text-[11px] text-slate-800 break-all mt-0.5">
+                  <div className="text-[10px] text-slate-400 uppercase">TRUSTED REFERENCE DIGEST</div>
+                  <div className="text-[11px] text-slate-800 break-all mt-0.5 font-bold">
                     {verificationResult.baselineHash}
                   </div>
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-500 font-sans">
-                  <span>File: <strong>{verificationResult.fileName}</strong> ({verificationResult.fileSize})</span>
+                  <span>
+                    File: <strong>{verificationResult.fileName}</strong> ({verificationResult.fileSize})
+                  </span>
                   <span>{new Date(verificationResult.verifiedAt).toLocaleTimeString()}</span>
                 </div>
               </div>
@@ -279,7 +302,7 @@ export default function ContractVerification() {
               <FileCheck2 size={32} className="text-slate-300" />
               <div className="font-semibold text-slate-700">No Document Verified Yet</div>
               <p className="max-w-[320px]">
-                Select a signed agreement on the left and upload your local copy to check bitstream authenticity.
+                Download one of the sample agreement PDFs above, then upload it to run cryptographic verification against the reference seal.
               </p>
             </div>
           )}

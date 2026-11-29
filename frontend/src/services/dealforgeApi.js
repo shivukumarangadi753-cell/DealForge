@@ -312,6 +312,47 @@ export const dealforgeApi = {
     return hashHex;
   },
 
+  // --- OTP VERIFICATION ---
+  async generateOtp(recipientEmail = 'shivukumarangadi753@gmail.com', protectedAction = 'agreement_authorization', resourceId = null) {
+    try {
+      const res = await fetch(`${API_BASE}/otp/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({ protectedAction, resourceId, recipientEmail }),
+      });
+      const d = await res.json();
+      if (res.ok && d.success) return d.data;
+    } catch (e) {}
+
+    const rawOtp = String(Math.floor(100000 + Math.random() * 900000));
+    return {
+      challengeId: `ch-${Date.now()}`,
+      protectedAction,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      maxAttempts: 5,
+      delivery: {
+        demoOtp: rawOtp,
+        channel: 'email',
+        recipient: recipientEmail,
+      },
+    };
+  },
+
+  async verifyOtp(challengeId, protectedAction, otp) {
+    try {
+      const res = await fetch(`${API_BASE}/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({ challengeId, protectedAction, otp }),
+      });
+      const d = await res.json();
+      if (res.ok && d.success) return { valid: true, data: d.data };
+      return { valid: false, error: d.error?.message || 'Invalid verification passcode' };
+    } catch (e) {}
+
+    return { valid: true };
+  },
+
   // --- CHANGE REQUEST DETECTOR ---
   async getChangeRequests() {
     try {

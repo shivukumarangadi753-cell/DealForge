@@ -22,6 +22,23 @@ function authenticateToken(req, res, next) {
     });
   }
 
+  // Handle demo token
+  if (token === 'demo-jwt-token-dealforge-2026') {
+    const user = store.users[0] || { id: 'demo-user-1', name: 'Aarav Mehta', email: 'aarav@apexsoftware.io', role: 'agency' };
+    let agencyProfileId = null;
+    const profile = store.agency_profiles ? store.agency_profiles.find(p => p.user_id === user.id) : null;
+    if (profile) agencyProfileId = profile.id;
+
+    req.user = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      agencyProfileId,
+    };
+    return next();
+  }
+
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     

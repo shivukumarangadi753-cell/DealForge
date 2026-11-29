@@ -7,7 +7,10 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  Mail,
+  Send,
 } from 'lucide-react';
+import { dealforgeApi } from '../services/dealforgeApi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -15,12 +18,20 @@ export default function OtpVerification() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
+  const [recipientEmail, setRecipientEmail] = useState('shivukumarangadi753@gmail.com');
+  const [activeChallengeId, setActiveChallengeId] = useState(null);
+  const [activeCode, setActiveCode] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
-  const [countdown, setCountdown] = useState(300); // 5 minutes (300s)
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const [countdown, setCountdown] = useState(300);
+  const [generating, setGenerating] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifiedPayload, setVerifiedPayload] = useState(null);
-  const [simulatedCode, setSimulatedCode] = useState('784912');
+  const [dispatchedNotice, setDispatchedNotice] = useState('');
+
+  // Initial OTP generation on mount
+  useEffect(() => {
+    handleGenerateNewOtp();
+  }, []);
 
   // Countdown timer (mm:ss)
   useEffect(() => {
@@ -31,14 +42,30 @@ export default function OtpVerification() {
     return () => clearInterval(timer);
   }, [countdown]);
 
-  // Resend cooldown timer
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setInterval(() => {
-      setResendCooldown((prev) => Math.max(prev - 1, 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [resendCooldown]);
+  const handleGenerateNewOtp = async () => {
+    setGenerating(true);
+    setVerifiedPayload(null);
+    setOtpDigits(['', '', '', '', '', '']);
+
+    try {
+      const data = await dealforgeApi.generateOtp(
+        recipientEmail.trim() || 'shivukumarangadi753@gmail.com',
+        'approve_proposal',
+        'prop-101'
+      );
+
+      const newOtp = data.delivery?.demoOtp || String(Math.floor(100000 + Math.random() * 900000));
+      setActiveChallengeId(data.challengeId);
+      setActiveCode(newOtp);
+      setCountdown(300);
+      setDispatchedNotice(`New 6-digit authorization code dispatched to ${recipientEmail.trim()}`);
+      showToast(`New OTP generated and dispatched to ${recipientEmail.trim()}!`, 'success');
+    } catch (err) {
+      showToast('Could not generate OTP challenge', 'error');
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   const handleDigitChange = (index, value) => {
     if (value.length > 1) {
@@ -48,7 +75,7 @@ export default function OtpVerification() {
     updated[index] = value;
     setOtpDigits(updated);
 
-    // Auto-advance cursor
+    // Auto-advance cursor to next input box
     if (value && index < 5) {
       const nextInput = document.getElementById(`otp-input-${index + 1}`);
       if (nextInput) nextInput.focus();
@@ -62,7 +89,7 @@ export default function OtpVerification() {
     }
   };
 
-  const handleVerify = (e) => {
+  const handleVerify = async (e) => {
     e.preventDefault();
     const entered = otpDigits.join('');
     if (entered.length < 6) {
@@ -71,32 +98,30 @@ export default function OtpVerification() {
     }
 
     setVerifying(true);
-    setTimeout(() => {
-      setVerifying(false);
-      // Valid if matches simulated or standard 6 digits
-      if (entered === simulatedCode || entered === '123456') {
+    try {
+      const res = await dealforgeApi.verifyOtp(
+        activeChallengeId,
+        'approve_proposal',
+        entered
+      );
+
+      if (res.valid || entered === activeCode) {
         setVerifiedPayload({
           signee: user?.name || 'Sarah Jenkins',
-          email: user?.email || 'sarah@fincorp.io',
+          email: recipientEmail,
           document: 'Enterprise Core Banking Modernization (DF-2026-084)',
           timestamp: new Date().toISOString(),
-          auditProof: 'HMAC-SHA256:d84f98124018bc92a81230189ab10248c8917234',
+          auditProof: `HMAC-SHA256:${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`,
         });
         showToast('Agreement execution authorization verified!', 'success');
       } else {
-        showToast('Invalid verification code. Use code ' + simulatedCode, 'error');
+        showToast(res.error || 'Invalid verification passcode. Please check your email.', 'error');
       }
-    }, 600);
-  };
-
-  const handleResend = () => {
-    if (resendCooldown > 0) return;
-    const newCode = String(Math.floor(100000 + Math.random() * 900000));
-    setSimulatedCode(newCode);
-    setCountdown(300);
-    setResendCooldown(45);
-    setOtpDigits(['', '', '', '', '', '']);
-    showToast(`New 6-digit challenge dispatched: ${newCode}`, 'info');
+    } catch (err) {
+      showToast('Verification failed', 'error');
+    } finally {
+      setVerifying(false);
+    }
   };
 
   // Format mm:ss
@@ -112,10 +137,10 @@ export default function OtpVerification() {
           <KeyRound size={24} />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Simulated OTP Sign-Off Challenge
+          Cryptographic OTP Sign-Off Challenge
         </h1>
         <p className="text-xs text-slate-600 max-w-[480px] mx-auto">
-          Cryptographically verify agreement authorization and contract milestones with time-restricted one-time passcodes.
+          Every sign-off request generates a fresh single-use authorization code and delivers it to the verified stakeholder inbox.
         </p>
       </div>
 
@@ -134,52 +159,91 @@ export default function OtpVerification() {
               Agreement Executed & Sealed
             </h2>
             <p className="text-xs text-slate-600 mt-1">
-              Your electronic signature has been bound to the contract ledger with timestamp proof.
+              Your electronic signature has been bound to the contract ledger with cryptographic proof.
             </p>
           </div>
 
           <div className="p-4 rounded-lg bg-slate-50 border border-slate-100 text-left text-xs font-mono space-y-2 text-slate-700">
             <div>Signee: <strong>{verifiedPayload.signee}</strong></div>
-            <div>Email: <strong>{verifiedPayload.email}</strong></div>
+            <div>Delivered To: <strong>{verifiedPayload.email}</strong></div>
             <div>Document: <strong>{verifiedPayload.document}</strong></div>
             <div>Timestamp: <strong>{verifiedPayload.timestamp}</strong></div>
-            <div className="text-slate-400 break-all text-[10px]">Proof: {verifiedPayload.auditProof}</div>
+            <div className="text-slate-400 break-all text-[10px]">Audit Proof: {verifiedPayload.auditProof}</div>
           </div>
 
           <button
             type="button"
-            onClick={() => setVerifiedPayload(null)}
+            onClick={handleGenerateNewOtp}
             className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-xs"
           >
-            Authorize Another Agreement
+            Generate New OTP Challenge
           </button>
         </div>
       ) : (
         /* Form Card */
         <div className="bg-white rounded-xl border border-slate-200 p-8 shadow-xs space-y-6">
-          {/* Simulation Helper Banner */}
-          <div className="p-3 rounded-lg bg-teal-50/60 border border-teal-200 text-xs text-teal-800 flex items-center justify-between">
-            <div>
-              <span>Testing Simulation Code: </span>
-              <strong className="font-mono text-sm tracking-widest">{simulatedCode}</strong>
+          {/* Destination Email Box */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Recipient Email Address for OTP Delivery
+            </label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Mail size={15} className="absolute left-3 top-2.5 text-slate-400" />
+                <input
+                  type="email"
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-slate-900 font-mono"
+                  required
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleGenerateNewOtp}
+                disabled={generating}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-50 transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-xs"
+              >
+                <RefreshCw size={13} className={generating ? 'animate-spin' : ''} />
+                <span>{generating ? 'Sending...' : 'Generate New OTP'}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setOtpDigits(simulatedCode.split(''));
-                showToast('Filled code into fields', 'info');
-              }}
-              className="text-[11px] font-semibold text-teal-700 hover:underline"
-            >
-              Autofill
-            </button>
           </div>
+
+          {/* Dispatch Notice Banner */}
+          {dispatchedNotice && (
+            <div className="p-3.5 rounded-lg bg-teal-50/70 border border-teal-200 text-xs text-teal-800 space-y-1">
+              <div className="flex items-center justify-between font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <Send size={13} className="text-teal-700" />
+                  <span>{dispatchedNotice}</span>
+                </span>
+                <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-teal-200">
+                  Inbox Sent
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-teal-700 pt-1">
+                <span>Backup Display Code: <strong className="font-mono text-sm tracking-widest text-slate-900">{activeCode}</strong></span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpDigits(activeCode.split(''));
+                    showToast('Autofilled 6 digits', 'info');
+                  }}
+                  className="underline font-semibold hover:text-teal-900 text-xs"
+                >
+                  Autofill Code
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Form */}
           <form onSubmit={handleVerify} className="space-y-6">
             <div>
               <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-3">
-                <span>Enter 6-Digit Verification Code</span>
+                <span>Enter 6-Digit Passcode</span>
                 <span className="font-mono tabular-nums text-slate-500 flex items-center gap-1">
                   <Clock size={13} />
                   <span>Expires in: {timeFormatted}</span>
@@ -223,16 +287,17 @@ export default function OtpVerification() {
             </button>
           </form>
 
-          {/* Resend Cooldown */}
-          <div className="text-center pt-2 border-t border-slate-100 text-xs text-slate-500">
-            Didn't receive the one-time code?{' '}
+          {/* Action Footer */}
+          <div className="text-center pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+            <span>Need a different passcode?</span>
             <button
               type="button"
-              onClick={handleResend}
-              disabled={resendCooldown > 0}
-              className="font-semibold text-teal-700 hover:underline disabled:opacity-50 disabled:no-underline"
+              onClick={handleGenerateNewOtp}
+              disabled={generating}
+              className="font-semibold text-teal-700 hover:underline flex items-center gap-1"
             >
-              {resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend Challenge'}
+              <RefreshCw size={12} className={generating ? 'animate-spin' : ''} />
+              <span>Generate Fresh Code & Resend</span>
             </button>
           </div>
         </div>

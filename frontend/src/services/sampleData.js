@@ -150,7 +150,7 @@ export const INITIAL_PROPOSALS = [
     ],
     terms: 'Payment terms are Net 15 days upon milestone verification. Scope modifications must be submitted via DEALFORGE Change Request workflow.',
     dealRoomId: 'dr-301',
-    sha256Hash: 'a7c938f42d2a13809d4ee5cb18e24c2954a7f050b1f77d341b52c009d134ba71',
+    sha256Hash: '5f48a75d1e09e0c0e8284f67a40f6c06e9971416350d93da1e103ad0aed0e332',
     hashSealedAt: '2026-05-18T11:00:00Z',
   },
   {
@@ -239,7 +239,7 @@ export const INITIAL_DEAL_ROOMS = [
         type: 'contract',
         size: '1.4 MB',
         uploadedBy: 'Aarav Mehta (Apex)',
-        sha256Hash: 'a7c938f42d2a13809d4ee5cb18e24c2954a7f050b1f77d341b52c009d134ba71',
+        sha256Hash: '5f48a75d1e09e0c0e8284f67a40f6c06e9971416350d93da1e103ad0aed0e332',
         uploadedAt: '2026-05-18T11:15:00Z',
         visibility: 'both',
       },

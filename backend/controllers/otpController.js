@@ -9,10 +9,11 @@ const {
   verifyOtpChallenge,
   resendOtpChallenge,
 } = require('../../security/otp/otpService');
+const { sendOtpEmail } = require('../services/emailService');
 
 async function generate(req, res) {
   try {
-    const { protectedAction, resourceId } = req.body;
+    const { protectedAction, resourceId, recipientEmail } = req.body;
 
     if (!protectedAction) {
       return res.status(400).json({
@@ -23,10 +24,17 @@ async function generate(req, res) {
 
     const challenge = await generateOtpChallenge(req.user.id, protectedAction, resourceId);
 
+    // Send live OTP email
+    const targetEmail = recipientEmail || req.user.email || 'shivukumarangadi753@gmail.com';
+    const emailResult = await sendOtpEmail(targetEmail, challenge.delivery.demoOtp, protectedAction, resourceId);
+
     return res.status(201).json({
       success: true,
-      message: 'OTP challenge generated (simulated delivery).',
-      data: challenge,
+      message: `OTP challenge generated and dispatched to ${targetEmail}.`,
+      data: {
+        ...challenge,
+        emailDelivery: emailResult,
+      },
     });
   } catch (err) {
     console.error('[OTP Generate Error]', err);
@@ -107,9 +115,15 @@ async function resend(req, res) {
       });
     }
 
+    // Send resend email
+    const targetEmail = req.body.recipientEmail || req.user.email || 'shivukumarangadi753@gmail.com';
+    if (result.data?.delivery?.demoOtp) {
+      await sendOtpEmail(targetEmail, result.data.delivery.demoOtp, 'otp_resend');
+    }
+
     return res.status(200).json({
       success: true,
-      message: 'A fresh OTP code has been generated.',
+      message: `A fresh OTP code has been generated and sent to ${targetEmail}.`,
       data: result.data,
     });
   } catch (err) {
