@@ -229,6 +229,9 @@ export const dealforgeApi = {
             contradictions: Array.isArray(raw.contradictions) ? raw.contradictions : [],
             risks: Array.isArray(raw.risks) ? raw.risks : [],
             priorityActions: Array.isArray(raw.priorityActions) ? raw.priorityActions : [],
+            probingQuestions: Array.isArray(raw.probingQuestions) ? raw.probingQuestions : [],
+            recommendedQuestions: Array.isArray(raw.recommendedQuestions) ? raw.recommendedQuestions : [],
+            strategicAdvice: Array.isArray(raw.strategicAdvice) ? raw.strategicAdvice : [],
             metrics: raw.metrics || {
               totalCategories: raw.categories?.length || 15,
               completeCount: raw.categories?.filter(c => c.status === 'COMPLETE').length || 0,

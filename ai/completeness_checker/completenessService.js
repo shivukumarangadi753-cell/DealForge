@@ -941,6 +941,187 @@ function analyzeRuleBased(proposal) {
   const safeTotalWeight = totalApplicableWeight > 0 ? totalApplicableWeight : 100;
   const score = Math.round((earnedPoints / safeTotalWeight) * 100);
 
+  // Generate Probing Discovery Questions based on detected gaps and proposal context
+  const probingQuestions = [];
+  const strategicAdvice = [];
+
+  // Gap-driven clarifying questions
+  categoryResults.forEach((cat) => {
+    if (cat.status === 'INCOMPLETE' || cat.status === 'UNCLEAR') {
+      if (cat.id === 'project_overview') {
+        probingQuestions.push({
+          id: 'q_overview',
+          category: 'Business Objectives',
+          priority: 'High',
+          question: 'What specific commercial KPI or operational metric will leadership use to measure the success of this project (e.g. 40% reduction in processing time, 99.9% uptime)?',
+          rationale: 'Unanchored project goals create subjective disputes over whether the deliverables fulfilled client expectations.',
+          targetAudience: 'Client Leadership',
+        });
+      } else if (cat.id === 'client_requirements') {
+        probingQuestions.push({
+          id: 'q_reqs',
+          category: 'Functional Requirements',
+          priority: 'Critical',
+          question: 'Are there specific legacy software systems, existing databases, or third-party CRM/ERP workflows that must integrate with this platform?',
+          rationale: 'Undocumented external dependencies are the leading cause of sprint delays and architectural rework.',
+          targetAudience: 'Client Technical Lead',
+        });
+      } else if (cat.id === 'scope_of_work') {
+        probingQuestions.push({
+          id: 'q_scope',
+          category: 'Scope Boundaries',
+          priority: 'Critical',
+          question: 'Can the client confirm that third-party software licenses, cloud server hosting fees, and native mobile apps are excluded from this baseline scope?',
+          rationale: 'Clarifying exclusions early protects agency gross margins and eliminates surprise change orders.',
+          targetAudience: 'Client Product Owner',
+        });
+      } else if (cat.id === 'deliverables') {
+        probingQuestions.push({
+          id: 'q_deliv',
+          category: 'Milestone Deliverables',
+          priority: 'High',
+          question: 'What exact acceptance artifacts or testing reports does the client require before releasing each intermediate milestone payment?',
+          rationale: 'Objective deliverable checklists enable progressive sign-offs and prevent all-or-nothing delivery friction.',
+          targetAudience: 'Client Project Manager',
+        });
+      } else if (cat.id === 'technical_requirements') {
+        probingQuestions.push({
+          id: 'q_tech',
+          category: 'Technical Architecture',
+          priority: 'High',
+          question: 'Will the client provide dedicated cloud infrastructure access (e.g. AWS/GCP/Azure) with required deployment permissions, or must the agency provision hosting?',
+          rationale: 'Server environment readiness directly dictates continuous delivery pipelines and release timelines.',
+          targetAudience: 'Client DevOps / IT',
+        });
+      } else if (cat.id === 'project_timeline') {
+        probingQuestions.push({
+          id: 'q_time',
+          category: 'Delivery Schedule',
+          priority: 'Medium',
+          question: 'Are there any corporate blackouts, marketing launch deadlines, or executive availability constraints that could affect project review turnarounds?',
+          rationale: 'Timeline pauses caused by client-side delays should not penalize agency delivery commitments.',
+          targetAudience: 'Client Stakeholder',
+        });
+      } else if (cat.id === 'pricing_breakdown') {
+        probingQuestions.push({
+          id: 'q_price',
+          category: 'Commercial Terms',
+          priority: 'Critical',
+          question: 'Is this commercial quote understood as a fixed-price engagement for the agreed scope, with subsequent additions handled via formal change requests?',
+          rationale: 'Establishes clear financial boundaries before signing.',
+          targetAudience: 'Client Finance & Procurement',
+        });
+      } else if (cat.id === 'payment_terms') {
+        probingQuestions.push({
+          id: 'q_pay',
+          category: 'Cash Flow & Invoicing',
+          priority: 'Critical',
+          question: 'Can the client accounts payable team commit to a 10-day invoice settlement turnaround following DealForge milestone sign-off?',
+          rationale: 'Guarantees steady agency cash flow throughout the development lifecycle.',
+          targetAudience: 'Client Accounts Payable',
+        });
+      } else if (cat.id === 'revision_policy') {
+        probingQuestions.push({
+          id: 'q_rev',
+          category: 'Design & Code Reviews',
+          priority: 'High',
+          question: 'How will client stakeholder feedback be consolidated into a single unified changelog for each of the two allowed revision cycles?',
+          rationale: 'Prevents conflicting feedback from multiple client stakeholders and endless rework loops.',
+          targetAudience: 'Client Project Manager',
+        });
+      } else if (cat.id === 'maintenance_support') {
+        probingQuestions.push({
+          id: 'q_maint',
+          category: 'Post-Launch SLA',
+          priority: 'Medium',
+          question: 'Does the client anticipate needing extended 24/7 on-call SLA support or an ongoing monthly maintenance retainer after the 30-day warranty expires?',
+          rationale: 'Opens up an immediate recurring revenue opportunity for post-launch retainer contracts.',
+          targetAudience: 'Client Operations Lead',
+        });
+      } else if (cat.id === 'ip_ownership') {
+        probingQuestions.push({
+          id: 'q_ip',
+          category: 'Legal & Intellectual Property',
+          priority: 'Critical',
+          question: 'Is the client in agreement that custom code ownership transfers upon 100% final invoice payment, while pre-existing agency libraries remain licensed royalty-free?',
+          rationale: 'Critical legal protection against client non-payment or premature code usage.',
+          targetAudience: 'Client Legal Counsel',
+        });
+      } else if (cat.id === 'acceptance_criteria') {
+        probingQuestions.push({
+          id: 'q_uat',
+          category: 'User Acceptance Testing (UAT)',
+          priority: 'High',
+          question: 'Who is the single designated client signatory authorized to grant UAT approval within the standard 5 business day inspection window?',
+          rationale: 'Eliminates review bottlenecks and empowers the deemed-acceptance protection mechanism.',
+          targetAudience: 'Client Sponsor',
+        });
+      }
+    }
+  });
+
+  // Domain-specific probing questions based on keywords
+  if (/e-?commerce|checkout|payment|cart|billing|stripe/i.test(combinedText)) {
+    probingQuestions.push({
+      id: 'q_dom_pay',
+      category: 'Payment Integration',
+      priority: 'Critical',
+      question: 'Which specific payment gateways (e.g. Stripe, Razorpay) and currencies must be supported at launch, and will multi-currency exchange be required?',
+      rationale: 'Payment gateways have distinct regulatory, webhook, and fee structures that directly dictate backend architecture.',
+      targetAudience: 'Client Product Team',
+    });
+  }
+  if (/auth|login|role|portal|admin|permission/i.test(combinedText)) {
+    probingQuestions.push({
+      id: 'q_dom_auth',
+      category: 'Access Control',
+      priority: 'High',
+      question: 'What user roles and permission tiers are needed (e.g. Super Admin, Editor, Viewer), and is Enterprise SSO (Google Workspace, Okta) required?',
+      rationale: 'Granular Role-Based Access Control requires distinct database schema permissions and middleware guards.',
+      targetAudience: 'Client Security Officer',
+    });
+  }
+  if (/data|migration|legacy|database|import/i.test(combinedText)) {
+    probingQuestions.push({
+      id: 'q_dom_data',
+      category: 'Data Migration',
+      priority: 'High',
+      question: 'Does existing legacy customer or transaction data need to be migrated into the new system, and in what format will it be provided?',
+      rationale: 'Historical data cleansing and ETL migration can consume 20-30% of total project timeline if unbudgeted.',
+      targetAudience: 'Client Database Admin',
+    });
+  }
+
+  // Strategic Executive Advice for Agency & Client
+  strategicAdvice.push({
+    id: 'adv_deposit',
+    type: 'Commercial Safeguard',
+    title: 'Enforce the 40% Kickoff Deposit Gate',
+    advice: 'Never deploy developers or initiate architectural implementation until the initial 40% deposit invoice has cleared into agency accounts.',
+    impact: 'Completely eliminates uncompensated sprint zero expenditures and anchors client financial commitment.',
+  });
+  strategicAdvice.push({
+    id: 'adv_ip',
+    type: 'Legal Protection',
+    title: 'Condition IP Transfer on Full Payment Receipt',
+    advice: 'Ensure contract terms clearly state that copyright and source code ownership transfer exclusively upon receipt of 100% of agreed fees.',
+    impact: 'Provides decisive legal leverage in the event of final milestone disputes or late payments.',
+  });
+  strategicAdvice.push({
+    id: 'adv_deemed',
+    type: 'Governance & Cash Flow',
+    title: 'Institute a 5-Day Deemed-Accepted Review Window',
+    advice: 'Specify that delivered milestones are deemed accepted and approved if the client does not provide written defect reports within five (5) business days.',
+    impact: 'Prevents client review paralysis from holding project milestones and payment releases hostage.',
+  });
+  strategicAdvice.push({
+    id: 'adv_scope_cr',
+    type: 'Scope Control',
+    title: 'Channel Scope Additions through DealForge Change Requests',
+    advice: 'Whenever client stakeholders request features outside the agreed scope, submit an AI-classified Change Request rather than accommodating verbal tweaks.',
+    impact: 'Protects agency margins and prevents gradual 15-25% scope leakage over the engagement lifecycle.',
+  });
+
   // Overall status classification
   let overallStatus = 'INCOMPLETE';
   let overallLabel = 'High Risk / Incomplete';
@@ -981,6 +1162,9 @@ function analyzeRuleBased(proposal) {
     contradictions,
     risks,
     priorityActions,
+    probingQuestions,
+    recommendedQuestions: probingQuestions.map(q => q.question),
+    strategicAdvice,
   };
 }
 

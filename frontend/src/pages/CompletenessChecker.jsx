@@ -17,6 +17,12 @@ import {
   Scale,
   Zap,
   SlidersHorizontal,
+  Copy,
+  CheckCheck,
+  MessageSquare,
+  Lightbulb,
+  Send,
+  Users,
 } from 'lucide-react';
 import { dealforgeApi } from '../services/dealforgeApi';
 import { useToast } from '../context/ToastContext';
@@ -33,7 +39,14 @@ export default function CompletenessChecker() {
   const [applyingActionId, setApplyingActionId] = useState(null);
   const [result, setResult] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'complete' | 'attention' | 'high_risk'
+  const [questionPriorityFilter, setQuestionPriorityFilter] = useState('all'); // 'all' | 'Critical' | 'High' | 'Medium'
   const [expandedCategories, setExpandedCategories] = useState({});
+  const [copiedId, setCopiedId] = useState(null);
+
+  // Interactive AI Q&A consultation
+  const [userQuery, setUserQuery] = useState('');
+  const [aiAnswers, setAiAnswers] = useState([]);
+  const [askingAi, setAskingAi] = useState(false);
 
   // Direct Entry Form State
   const [directForm, setDirectForm] = useState({
@@ -73,7 +86,6 @@ export default function CompletenessChecker() {
       const data = await dealforgeApi.checkProposalCompleteness(prop);
       if (data) {
         setResult(data);
-        // Default expand categories that need attention
         const initialExpanded = {};
         (data.categories || []).forEach((c) => {
           if (c.status === 'INCOMPLETE' || c.status === 'UNCLEAR') {
@@ -132,7 +144,6 @@ export default function CompletenessChecker() {
 
   const handleApplySuggestion = async (action) => {
     if (mode === 'direct') {
-      // Apply directly to in-memory form
       setDirectForm((prev) => {
         const field = action.fieldToUpdate || 'terms';
         const currentVal = prev[field] || '';
@@ -159,11 +170,9 @@ export default function CompletenessChecker() {
       if (res && res.analysis) {
         setResult(res.analysis);
         showToast(`Successfully applied fix to proposal! Re-analyzed score: ${res.analysis.score}/100`, 'success');
-        // Refresh proposal list
         const updatedList = await dealforgeApi.getProposals();
         if (Array.isArray(updatedList)) setProposals(updatedList);
       } else {
-        // Fallback re-run
         await runAnalysisForSaved(selectedPropId);
         showToast('Applied fix to proposal and re-evaluated.', 'success');
       }
@@ -172,6 +181,59 @@ export default function CompletenessChecker() {
     } finally {
       setApplyingActionId(null);
     }
+  };
+
+  const copyToClipboard = (text, id) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    showToast('Copied to clipboard!', 'success');
+    setTimeout(() => setCopiedId(null), 2500);
+  };
+
+  const copyAllQuestions = () => {
+    const list = probingQuestions
+      .map((q, idx) => `${idx + 1}. [${q.category.toUpperCase()}] ${q.question}\n   Why it matters: ${q.rationale}`)
+      .join('\n\n');
+    const header = `DEALFORGE PROPOSAL DISCOVERY & CLARIFICATION QUESTIONS\nProposal: ${currentProposal?.title || directForm.title}\n======================================================\n\n`;
+    navigator.clipboard.writeText(header + list);
+    showToast('Copied all discovery questions to clipboard for client email!', 'success');
+  };
+
+  const handleAskAi = (e) => {
+    e?.preventDefault();
+    if (!userQuery.trim()) return;
+
+    setAskingAi(true);
+    const query = userQuery.trim();
+    setUserQuery('');
+
+    setTimeout(() => {
+      let response = '';
+      const lower = query.toLowerCase();
+
+      if (lower.includes('deposit') || lower.includes('payment') || lower.includes('milestone')) {
+        response = 'Recommended Payment Terms: Require a 40% non-refundable kickoff deposit before any technical development commences, 35% upon staging MVP presentation, and 25% upon final UAT approval. Link milestone sign-offs directly to DealForge OTP authorization.';
+      } else if (lower.includes('scope') || lower.includes('exclusion') || lower.includes('creep')) {
+        response = 'Scope Protection Advice: Explicitly list 3-5 standard out-of-scope exclusions (e.g. native mobile apps, legacy data migration, third-party API license fees). Direct any new requests into the DealForge Change Request module for formal cost & timeline re-estimation.';
+      } else if (lower.includes('sla') || lower.includes('warranty') || lower.includes('support')) {
+        response = 'Warranty vs SLA: Offer a standard 30-day post-launch warranty strictly covering critical bugs related to the original scope. Pitch an optional monthly support SLA retainer ($1,500 - $3,500/mo) for ongoing feature maintenance, on-call support, and security updates.';
+      } else if (lower.includes('ip') || lower.includes('ownership') || lower.includes('code')) {
+        response = 'Intellectual Property Safeguard: State in terms that custom code and deliverables transfer to client ownership ONLY upon receipt of 100% of contract fees. Reusable agency boilerplate and starter code remain licensed royalty-free.';
+      } else {
+        response = `Strategic Advice for "${query}": Ensure all commitments are tied to tangible milestones with objective pass/fail acceptance criteria. Establish a 5-day deemed-accepted clause so client delays do not stall milestone payouts or project schedules.`;
+      }
+
+      setAiAnswers((prev) => [
+        {
+          id: Date.now(),
+          question: query,
+          answer: response,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+        ...prev,
+      ]);
+      setAskingAi(false);
+    }, 600);
   };
 
   const toggleCategory = (id) => {
@@ -189,6 +251,8 @@ export default function CompletenessChecker() {
   const contradictions = Array.isArray(result?.contradictions) ? result.contradictions : [];
   const risks = Array.isArray(result?.risks) ? result.risks : [];
   const priorityActions = Array.isArray(result?.priorityActions) ? result.priorityActions : [];
+  const probingQuestions = Array.isArray(result?.probingQuestions) ? result.probingQuestions : [];
+  const strategicAdvice = Array.isArray(result?.strategicAdvice) ? result.strategicAdvice : [];
 
   const metrics = result?.metrics || {
     totalCategories: categories.length || 15,
@@ -204,6 +268,12 @@ export default function CompletenessChecker() {
     if (activeFilter === 'attention') return c.status === 'INCOMPLETE' || c.status === 'UNCLEAR';
     if (activeFilter === 'high_risk') return c.riskLevel === 'HIGH';
     return true;
+  });
+
+  // Filtered probing questions
+  const filteredQuestions = probingQuestions.filter((q) => {
+    if (questionPriorityFilter === 'all') return true;
+    return q.priority === questionPriorityFilter;
   });
 
   const getStatusBadge = (status) => {
@@ -222,11 +292,13 @@ export default function CompletenessChecker() {
   const getRiskBadge = (level) => {
     switch (level) {
       case 'HIGH':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 uppercase tracking-wider">HIGH RISK</span>;
+      case 'Critical':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 uppercase tracking-wider">CRITICAL / HIGH</span>;
       case 'MEDIUM':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 uppercase tracking-wider">MEDIUM RISK</span>;
+      case 'High':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 uppercase tracking-wider">HIGH PRIORITY</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wider">LOW RISK</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wider">STANDARD</span>;
     }
   };
 
@@ -250,11 +322,11 @@ export default function CompletenessChecker() {
               Proposal Intelligence
             </h1>
             <span className="ml-2 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-slate-100 text-slate-600 border border-slate-200">
-              15-Category Engine
+              15-Category & Clarification Engine
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600">
-            Identify missing requirements and reduce ambiguity before sending your proposal.
+            Identify missing requirements, ask intelligent probing questions, and safeguard agency scope before sending.
           </p>
         </div>
 
@@ -283,7 +355,7 @@ export default function CompletenessChecker() {
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
         <ShieldAlert size={16} className="text-slate-500 mt-0.5 shrink-0" />
         <div className="leading-relaxed">
-          <strong className="text-slate-800 font-semibold">Advisory Notice:</strong> The completeness score is advisory and does not constitute a legal certification or guarantee of project delivery. Use this analysis to safeguard agency scope and clarify commitments before client authorization.
+          <strong className="text-slate-800 font-semibold">Advisory Notice:</strong> The completeness score is advisory and does not constitute a legal certification or guarantee of project delivery. Use this analysis, recommended advice, and client probing questions to eliminate scope ambiguity.
         </div>
       </div>
 
@@ -452,7 +524,7 @@ export default function CompletenessChecker() {
         <div className="p-16 text-center text-xs text-slate-500 font-mono bg-white rounded-xl border border-slate-200 shadow-2xs space-y-3">
           <RefreshCw size={24} className="animate-spin text-teal-700 mx-auto" />
           <p className="font-semibold text-slate-700">Evaluating proposal across 15 commercial and legal scope categories...</p>
-          <p className="text-[11px] text-slate-400">Inspecting exclusions, payment schedules, IP ownership conditions, and contradiction risks.</p>
+          <p className="text-[11px] text-slate-400">Formulating intelligent discovery questions and executive advice...</p>
         </div>
       )}
 
@@ -532,14 +604,236 @@ export default function CompletenessChecker() {
 
               <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1">
-                  <Scale size={14} className="text-slate-600" />
-                  <span>Contradictions</span>
+                  <MessageSquare size={14} className="text-teal-700" />
+                  <span>Probing Questions</span>
                 </div>
-                <div className="text-2xl font-bold font-mono text-slate-900">
-                  {contradictions.length}
+                <div className="text-2xl font-bold font-mono text-teal-800">
+                  {probingQuestions.length}
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* SECTION: AI PROBING DISCOVERY QUESTIONS FOR CLIENT */}
+          {probingQuestions.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-200">
+                    <MessageSquare size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      AI Probing Questions to Ask the Client ({probingQuestions.length})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Trained questions derived from identified scope gaps to clarify requirements before signing.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {/* Priority Filter */}
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+                    {['all', 'Critical', 'High', 'Medium'].map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => setQuestionPriorityFilter(lvl)}
+                        className={`px-2.5 py-1 rounded-md transition-all ${
+                          questionPriorityFilter === lvl
+                            ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {lvl === 'all' ? 'All' : lvl}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={copyAllQuestions}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <Copy size={13} />
+                    <span>Copy All for Email</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Questions List */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredQuestions.map((q) => (
+                  <div
+                    key={q.id}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-3"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-indigo-100/70 text-indigo-900 uppercase">
+                          {q.category}
+                        </span>
+                        {getRiskBadge(q.priority)}
+                      </div>
+
+                      <div className="text-xs font-bold text-slate-900 leading-snug">
+                        "{q.question}"
+                      </div>
+
+                      <div className="p-2.5 rounded bg-white border border-slate-200 text-[11px] text-slate-600 space-y-1">
+                        <div className="font-semibold text-slate-800 flex items-center gap-1">
+                          <Users size={12} className="text-slate-400" />
+                          <span>Target: {q.targetAudience || 'Client Stakeholder'}</span>
+                        </div>
+                        <p className="text-slate-500">{q.rationale}</p>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(q.question, q.id)}
+                        className="px-2.5 py-1 rounded text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-1"
+                      >
+                        {copiedId === q.id ? (
+                          <>
+                            <CheckCheck size={12} className="text-emerald-700" />
+                            <span className="text-emerald-700 font-semibold">Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={12} />
+                            <span>Copy Question</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: EXECUTIVE COMMERCIAL & LEGAL ADVICE PANEL */}
+          {strategicAdvice.length > 0 && (
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                <div className="p-2 bg-amber-50 text-amber-700 rounded-lg border border-amber-200">
+                  <Lightbulb size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Executive Strategic & Legal Advice ({strategicAdvice.length})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    High-impact tactical recommendations to defend agency margins and enforce client accountability.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {strategicAdvice.map((adv) => (
+                  <div
+                    key={adv.id}
+                    className="p-4 rounded-xl border border-slate-200 bg-amber-50/30 flex flex-col justify-between space-y-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900">{adv.title}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-100 text-amber-900 uppercase">
+                          {adv.type}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-700 font-medium leading-relaxed">{adv.advice}</p>
+                    </div>
+
+                    <div className="p-2.5 rounded bg-white border border-amber-200/80 text-[11px] text-amber-950">
+                      <strong className="text-amber-900 block font-semibold mb-0.5">Commercial Impact:</strong>
+                      {adv.impact}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SECTION: INTERACTIVE ASK AI CONSULTANT */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <div className="p-1.5 bg-teal-50 text-teal-700 rounded-lg">
+                <Sparkles size={16} />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Ask DealForge AI for Custom Advisory or Client Questions
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Need specific phrasing for a difficult clause or client objection? Ask below.
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Prompt Chips */}
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setUserQuery('What payment schedule best protects agency cash flow?')}
+                className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+              >
+                💰 Best Payment Schedule?
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserQuery('How do I politely explain out-of-scope exclusions to the client?')}
+                className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+              >
+                🛡️ Explaining Out-of-Scope Items
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserQuery('What SLA warranty duration should I provide after production launch?')}
+                className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+              >
+                ⏱️ Warranty & SLA Terms
+              </button>
+            </div>
+
+            {/* Ask AI Input */}
+            <form onSubmit={handleAskAi} className="flex gap-2">
+              <input
+                type="text"
+                value={userQuery}
+                onChange={(e) => setUserQuery(e.target.value)}
+                placeholder="Ask e.g. 'What questions should I ask about third-party API dependencies?'"
+                className="flex-1 px-3.5 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-slate-900"
+              />
+              <button
+                type="submit"
+                disabled={askingAi || !userQuery.trim()}
+                className="px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {askingAi ? <RefreshCw size={13} className="animate-spin" /> : <Send size={13} />}
+                <span>Ask AI</span>
+              </button>
+            </form>
+
+            {/* AI Answers History */}
+            {aiAnswers.length > 0 && (
+              <div className="space-y-3 pt-2">
+                {aiAnswers.map((item) => (
+                  <div key={item.id} className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between text-slate-500 font-mono text-[10px]">
+                      <span className="font-bold text-slate-700">Q: {item.question}</span>
+                      <span>{item.timestamp}</span>
+                    </div>
+                    <p className="text-slate-800 leading-relaxed font-medium bg-white p-3 rounded border border-slate-200/80">
+                      {item.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* SECTION F: Priority Actions Panel ("Apply to Proposal") */}
