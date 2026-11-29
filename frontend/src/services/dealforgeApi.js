@@ -213,29 +213,46 @@ export const dealforgeApi = {
       const res = await fetch(`${API_BASE}/ai/completeness/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
-        body: JSON.stringify(proposal),
+        body: JSON.stringify(proposal || {}),
       });
       if (res.ok) {
         const d = await res.json();
-        if (d.success && d.data) return d.data;
+        if (d.success && d.data) {
+          const raw = d.data;
+          return {
+            score: raw.score !== undefined ? raw.score : 85,
+            status: raw.status || (raw.isComplete ? 'Comprehensive' : 'Advisory Action Required'),
+            isComplete: raw.isComplete !== undefined ? raw.isComplete : (raw.score || 0) >= 80,
+            missingItems: raw.missingItems || raw.missingInformation || [],
+            vagueClauses: raw.vagueClauses || raw.risks || [],
+            recommendations: raw.recommendations || raw.suggestedImprovements || [],
+            timestamp: raw.timestamp || new Date().toISOString(),
+            categories: raw.categories || [],
+          };
+        }
       }
     } catch (e) {}
 
-    // Smart heuristic analysis
+    // Smart heuristic fallback analysis
+    const p = proposal || {};
     let score = 92;
     const missing = [];
     const vague = [];
     const recommendations = [];
 
-    if (!proposal.milestones || proposal.milestones.length === 0) {
+    const milestones = p.milestones || p.payment_milestones || [];
+    const requirements = p.requirements || [];
+    const terms = p.terms || '';
+
+    if (!milestones || milestones.length === 0) {
       score -= 20;
       missing.push('Payment milestone breakdown and acceptance trigger conditions');
     }
-    if (!proposal.requirements || proposal.requirements.length < 3) {
+    if (!requirements || requirements.length < 3) {
       score -= 15;
       missing.push('Non-functional requirements (SLA uptime, latency thresholds, security compliance)');
     }
-    if (!proposal.terms || proposal.terms.length < 30) {
+    if (!terms || terms.length < 30) {
       score -= 10;
       missing.push('Explicit Intellectual Property transfer terms upon final payment');
     }
