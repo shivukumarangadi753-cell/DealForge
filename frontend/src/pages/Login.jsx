@@ -71,35 +71,37 @@ export default function Login() {
           </p>
         </div>
 
-        {/* Demo Fast-Login Helpers */}
+        {/* Demo Fast-Login Accounts */}
         <div style={{
-          backgroundColor: '#F0F9FF',
-          border: '1px solid #BAE6FD',
+          backgroundColor: '#F8FAFC',
+          border: '1px solid var(--border-light)',
           borderRadius: 'var(--radius-md)',
-          padding: '0.75rem 1rem',
+          padding: '0.875rem 1rem',
           marginBottom: '1.5rem'
         }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0369A1', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            One-Click Demo Accounts (Judges / Testing)
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.625rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Quick Demo Login (Isolated Portals)
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              style={{ fontSize: '0.75rem' }}
+              style={{ width: '100%', justifyContent: 'space-between', padding: '0.5rem 0.75rem', fontSize: '0.8125rem' }}
               onClick={() => handleQuickDemo('agency')}
               disabled={loading}
             >
-              Demo Agency
+              <span>Agency Account</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.9 }}>Capability Passport & Proposals &rarr;</span>
             </button>
             <button
               type="button"
               className="btn btn-sm btn-secondary"
-              style={{ fontSize: '0.75rem', borderColor: 'var(--teal-accent)', color: 'var(--teal-accent)' }}
+              style={{ width: '100%', justifyContent: 'space-between', padding: '0.5rem 0.75rem', fontSize: '0.8125rem', borderColor: 'var(--teal-accent)', color: 'var(--teal-accent)' }}
               onClick={() => handleQuickDemo('client')}
               disabled={loading}
             >
-              Demo Client
+              <span>Client / Buyer Account</span>
+              <span style={{ fontSize: '0.7rem' }}>Proposals Review & Deal Rooms &rarr;</span>
             </button>
           </div>
         </div>

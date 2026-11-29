@@ -165,7 +165,7 @@ export default function DealRoomDetail() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <Link to={`/agency/contracts`} className="btn btn-secondary">
+          <Link to={isAgency ? '/agency/contracts' : '/client/contracts'} className="btn btn-secondary">
             <Lock size={15} color="var(--primary-blue)" /> Verify File Hash
           </Link>
         </div>

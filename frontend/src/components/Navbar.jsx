@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, LogOut, User, Shield, Check, RefreshCw, ChevronDown } from 'lucide-react';
+import { Bell, LogOut, Shield, ChevronDown, Building2, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
 
 export default function Navbar() {
-  const { user, logout, loginAsDemo } = useAuth();
+  const { user, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -30,52 +30,24 @@ export default function Navbar() {
     }
   }, [user]);
 
-  const handleSwitchAccount = async (targetRole) => {
-    try {
-      await loginAsDemo(targetRole);
-      showToast(`Switched session to Demo ${targetRole.toUpperCase()}`, 'info');
-      navigate(targetRole === 'agency' ? '/agency/dashboard' : '/client/dashboard');
-      setShowProfileMenu(false);
-    } catch (e) {
-      showToast('Could not switch account', 'error');
-    }
-  };
-
   const handleLogout = () => {
     logout();
+    showToast('Signed out successfully.', 'info');
     navigate('/login');
   };
+
+  const isAgency = user?.role === 'agency';
 
   return (
     <header className="navbar">
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        <span className={`badge ${user?.role === 'agency' ? 'badge-info' : 'badge-success'}`}>
-          <Shield size={12} />
-          {user?.role === 'agency' ? 'Agency Partner' : 'Client Organization'}
+        <span className={`badge ${isAgency ? 'badge-info' : 'badge-success'}`}>
+          {isAgency ? <Building2 size={13} /> : <User size={13} />}
+          {isAgency ? 'Agency Workspace' : 'Client / Buyer Portal'}
         </span>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        {/* Quick Demo Switcher Button for Hackathon Judges */}
-        <div style={{ display: 'flex', gap: '0.375rem' }}>
-          <button
-            className={`btn btn-sm ${user?.role === 'agency' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ fontSize: '0.75rem', padding: '0.25rem 0.625rem' }}
-            onClick={() => handleSwitchAccount('agency')}
-            title="Switch to Agency Account (Aarav Mehta)"
-          >
-            Agency View
-          </button>
-          <button
-            className={`btn btn-sm ${user?.role === 'client' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ fontSize: '0.75rem', padding: '0.25rem 0.625rem' }}
-            onClick={() => handleSwitchAccount('client')}
-            title="Switch to Client Account (Sarah Jenkins)"
-          >
-            Client View
-          </button>
-        </div>
-
         {/* Notifications Icon & Dropdown */}
         <div style={{ position: 'relative' }}>
           <button
@@ -183,7 +155,7 @@ export default function Navbar() {
               width: '28px',
               height: '28px',
               borderRadius: '50%',
-              backgroundColor: user?.role === 'agency' ? 'var(--primary-blue)' : 'var(--teal-accent)',
+              backgroundColor: isAgency ? 'var(--primary-blue)' : 'var(--teal-accent)',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
@@ -193,9 +165,14 @@ export default function Navbar() {
             }}>
               {user?.name ? user.name[0].toUpperCase() : 'U'}
             </div>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-main)' }}>
-              {user?.name || 'Account'}
-            </span>
+            <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
+              <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-main)', display: 'block' }}>
+                {user?.name || 'Account'}
+              </span>
+              <span style={{ fontSize: '0.6875rem', color: 'var(--text-muted)' }}>
+                {isAgency ? 'Agency Account' : 'Client Account'}
+              </span>
+            </div>
             <ChevronDown size={14} color="var(--text-secondary)" />
           </button>
 
@@ -204,7 +181,7 @@ export default function Navbar() {
               position: 'absolute',
               right: 0,
               top: '120%',
-              width: '220px',
+              width: '240px',
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border-light)',
               borderRadius: 'var(--radius-lg)',
@@ -215,6 +192,11 @@ export default function Navbar() {
               <div style={{ padding: '0.5rem 0.75rem', borderBottom: '1px solid var(--border-light)', marginBottom: '0.5rem' }}>
                 <div style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-main)' }}>{user?.name}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{user?.email}</div>
+                <div style={{ marginTop: '0.35rem' }}>
+                  <span className={`badge ${isAgency ? 'badge-info' : 'badge-success'}`} style={{ fontSize: '0.6875rem' }}>
+                    {isAgency ? 'Agency Partner' : 'Client / Buyer'}
+                  </span>
+                </div>
               </div>
 
               <button

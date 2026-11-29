@@ -127,7 +127,7 @@ export default function ProposalDetail() {
     return (
       <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
         <h3>Proposal not found or access denied.</h3>
-        <Link to="/agency/proposals" className="btn btn-secondary" style={{ marginTop: '1rem' }}>
+        <Link to={user?.role === 'agency' ? '/agency/proposals' : '/client/proposals'} className="btn btn-secondary" style={{ marginTop: '1rem' }}>
           Back to Proposals
         </Link>
       </div>
@@ -226,7 +226,7 @@ export default function ProposalDetail() {
           )}
 
           {isClient && proposal.dealRoomId && (
-            <Link to={`/client/deal-rooms`} className="btn btn-primary">
+            <Link to={`/client/deal-rooms/${proposal.dealRoomId}`} className="btn btn-primary">
               <FolderLock size={16} /> Open Deal Room
             </Link>
           )}
