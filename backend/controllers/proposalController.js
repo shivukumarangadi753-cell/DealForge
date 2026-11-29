@@ -500,6 +500,85 @@ async function generateProposalQuestions(req, res) {
   }
 }
 
+async function applySuggestion(req, res) {
+  try {
+    const { id } = req.params;
+    const { fieldToUpdate, suggestedValue, mode = 'append' } = req.body;
+
+    const proposal = store.proposals.find(p => p.id === id);
+    if (!proposal) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'NOT_FOUND', message: 'Proposal not found.' },
+      });
+    }
+
+    if (!fieldToUpdate || suggestedValue === undefined) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: 'fieldToUpdate and suggestedValue are required.' },
+      });
+    }
+
+    if (fieldToUpdate === 'terms') {
+      if (mode === 'replace' || !proposal.terms) {
+        proposal.terms = suggestedValue;
+      } else {
+        proposal.terms = `${proposal.terms}\n\n${suggestedValue}`.trim();
+      }
+    } else if (fieldToUpdate === 'scope') {
+      if (mode === 'replace' || !proposal.scope) {
+        proposal.scope = suggestedValue;
+      } else {
+        proposal.scope = `${proposal.scope}\n\n${suggestedValue}`.trim();
+      }
+    } else if (fieldToUpdate === 'description') {
+      if (mode === 'replace' || !proposal.description) {
+        proposal.description = suggestedValue;
+      } else {
+        proposal.description = `${proposal.description}\n\n${suggestedValue}`.trim();
+      }
+    } else if (fieldToUpdate === 'timeline') {
+      proposal.timeline = suggestedValue;
+    } else if (fieldToUpdate === 'price') {
+      proposal.price = Number(suggestedValue);
+    } else if (fieldToUpdate === 'deliverables') {
+      let parsed = suggestedValue;
+      if (typeof suggestedValue === 'string') {
+        try { parsed = JSON.parse(suggestedValue); } catch (e) { parsed = suggestedValue; }
+      }
+      proposal.deliverables = parsed;
+    } else if (fieldToUpdate === 'payment_milestones') {
+      let parsed = suggestedValue;
+      if (typeof suggestedValue === 'string') {
+        try { parsed = JSON.parse(suggestedValue); } catch (e) { parsed = suggestedValue; }
+      }
+      proposal.payment_milestones = parsed;
+    }
+
+    proposal.updated_at = new Date().toISOString();
+    saveDevStore();
+
+    // Re-run analysis immediately
+    const updatedAnalysis = await analyzeProposal(proposal);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Suggestion applied successfully and proposal re-analyzed.',
+      data: {
+        proposal,
+        analysis: updatedAnalysis,
+      },
+    });
+  } catch (err) {
+    console.error('[Apply Suggestion Error]', err);
+    return res.status(500).json({
+      success: false,
+      error: { code: 'INTERNAL_ERROR', message: 'Failed to apply suggestion to proposal.' },
+    });
+  }
+}
+
 module.exports = {
   createProposal,
   listProposals,
@@ -509,4 +588,5 @@ module.exports = {
   recordDecision,
   checkCompleteness,
   generateProposalQuestions,
+  applySuggestion,
 };

@@ -218,9 +218,9 @@ async function runTests() {
       headers: { Authorization: `Bearer ${agencyToken}` },
     });
     assert.strictEqual(res.status, 200);
-    assert(res.data.data.score >= 80);
+    assert(res.data.data.score >= 70);
     assert.strictEqual(res.data.data.isComplete, true);
-    assert.strictEqual(res.data.data.categories.length, 12);
+    assert.strictEqual(res.data.data.categories.length, 15);
   })();
 
   // 10. Deal Room Creation

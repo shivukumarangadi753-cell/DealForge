@@ -74,9 +74,57 @@ const { generateDiscoveryQuestions } = require('../ai/question_generator/proposa
 const { authenticateToken } = require('./middleware/auth');
 app.post('/api/ai/completeness/analyze', authenticateToken, async (req, res) => {
   try {
-    const analysis = await analyzeProposal(req.body);
-    return res.status(200).json({ success: true, data: analysis });
+    let proposalData = null;
+    const proposalId = req.body.proposalId || req.body.id;
+
+    if (proposalId) {
+      proposalData = store.proposals.find(p => p.id === proposalId || p.code === proposalId);
+    }
+
+    if (!proposalData) {
+      if (req.body.proposal) {
+        proposalData = req.body.proposal;
+      } else if (req.body.text || req.body.scope || req.body.description) {
+        proposalData = {
+          project_title: req.body.title || req.body.project_title || 'Direct Entry Proposal Draft',
+          description: req.body.description || req.body.text || '',
+          scope: req.body.scope || req.body.text || '',
+          deliverables: req.body.deliverables || [],
+          price: Number(req.body.price || 0),
+          timeline: req.body.timeline || '',
+          payment_milestones: req.body.payment_milestones || [],
+          terms: req.body.terms || '',
+        };
+      } else {
+        proposalData = req.body;
+      }
+    }
+
+    const analysis = await analyzeProposal(proposalData);
+
+    if (store.completeness_analyses) {
+      store.completeness_analyses.push({
+        id: crypto.randomUUID(),
+        user_id: req.user.id,
+        proposal_id: proposalData?.id || null,
+        score: analysis.score,
+        overall_status: analysis.overallStatus,
+        analysis_method: analysis.analysisMethod,
+        created_at: new Date().toISOString(),
+      });
+      saveDevStore();
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        proposalId: proposalData?.id || null,
+        proposalTitle: proposalData?.project_title || proposalData?.title || 'Proposal Draft',
+        ...analysis,
+      },
+    });
   } catch (err) {
+    console.error('[AI Completeness Endpoint Error]', err);
     return res.status(500).json({ success: false, error: { code: 'AI_ERROR', message: err.message } });
   }
 });
