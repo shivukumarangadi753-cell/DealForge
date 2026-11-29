@@ -6,8 +6,9 @@
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node backend/server.js",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build",
     "test": "node tests/integration.test.js",
-    "build:frontend": "cd frontend && npm install && npm run build",
     "seed": "node -e \"require('./database/db').seedInitialData(); console.log('Database seeded successfully')\""
   },
   "dependencies": {
