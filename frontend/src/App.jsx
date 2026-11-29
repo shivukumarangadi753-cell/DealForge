@@ -2,69 +2,71 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
-import DashboardLayout from './layouts/DashboardLayout';
+import AppShell from './layouts/AppShell';
 
-// Pages
+// Public Pages
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
+
+// Workspace Modules
 import AgencyDashboard from './pages/AgencyDashboard';
 import CapabilityPassport from './pages/CapabilityPassport';
 import ProposalList from './pages/ProposalList';
-import ProposalBuilder from './pages/ProposalBuilder';
-import ProposalDetail from './pages/ProposalDetail';
 import CompletenessChecker from './pages/CompletenessChecker';
 import DealRooms from './pages/DealRooms';
-import DealRoomDetail from './pages/DealRoomDetail';
+import OtpVerification from './pages/OtpVerification';
 import ContractVerification from './pages/ContractVerification';
 import ChangeRequests from './pages/ChangeRequests';
+import ClientPortal from './pages/ClientPortal';
 import Subscriptions from './pages/Subscriptions';
-import Settings from './pages/Settings';
-import ClientDashboard from './pages/ClientDashboard';
-import ClientProposals from './pages/ClientProposals';
 
 export default function App() {
   return (
     <ToastProvider>
       <AuthProvider>
         <Routes>
-          {/* Public Routes */}
+          {/* Public Landing Pages */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/home" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
 
-          {/* Agency Protected Workspace Routes */}
-          <Route path="/agency" element={<DashboardLayout expectedRole="agency" />}>
-            <Route index element={<Navigate to="/agency/dashboard" replace />} />
-            <Route path="dashboard" element={<AgencyDashboard />} />
-            <Route path="capabilities" element={<CapabilityPassport />} />
-            <Route path="proposals" element={<ProposalList />} />
-            <Route path="proposals/new" element={<ProposalBuilder />} />
-            <Route path="proposals/:id" element={<ProposalDetail />} />
-            <Route path="completeness" element={<CompletenessChecker />} />
-            <Route path="deal-rooms" element={<DealRooms />} />
-            <Route path="deal-rooms/:id" element={<DealRoomDetail />} />
-            <Route path="contracts" element={<ContractVerification />} />
-            <Route path="change-requests" element={<ChangeRequests />} />
-            <Route path="subscription" element={<Subscriptions />} />
-            <Route path="settings" element={<Settings />} />
+          {/* Authenticated Workspace Shell */}
+          <Route element={<AppShell />}>
+            {/* Agency Routes */}
+            <Route path="/dashboard" element={<AgencyDashboard />} />
+            <Route path="/capability-passport" element={<CapabilityPassport />} />
+            <Route path="/proposals" element={<ProposalList />} />
+            <Route path="/completeness-checker" element={<CompletenessChecker />} />
+            <Route path="/deal-rooms" element={<DealRooms />} />
+            <Route path="/otp-verification" element={<OtpVerification />} />
+            <Route path="/contract-verification" element={<ContractVerification />} />
+            <Route path="/change-requests" element={<ChangeRequests />} />
+            <Route path="/subscription" element={<Subscriptions />} />
+
+            {/* Client Portal Route */}
+            <Route path="/client" element={<ClientPortal />} />
+
+            {/* Legacy Aliases for Seamless Backward Compatibility */}
+            <Route path="/agency" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/agency/dashboard" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/agency/capabilities" element={<Navigate to="/capability-passport" replace />} />
+            <Route path="/agency/proposals" element={<Navigate to="/proposals" replace />} />
+            <Route path="/agency/proposals/new" element={<Navigate to="/proposals?new=1" replace />} />
+            <Route path="/agency/completeness" element={<Navigate to="/completeness-checker" replace />} />
+            <Route path="/agency/deal-rooms" element={<Navigate to="/deal-rooms" replace />} />
+            <Route path="/agency/contracts" element={<Navigate to="/contract-verification" replace />} />
+            <Route path="/agency/change-requests" element={<Navigate to="/change-requests" replace />} />
+            <Route path="/agency/subscription" element={<Navigate to="/subscription" replace />} />
+            <Route path="/client/dashboard" element={<Navigate to="/client" replace />} />
+            <Route path="/client/proposals" element={<Navigate to="/client" replace />} />
+            <Route path="/client/deal-rooms" element={<Navigate to="/deal-rooms" replace />} />
+            <Route path="/client/contracts" element={<Navigate to="/contract-verification" replace />} />
+            <Route path="/client/change-requests" element={<Navigate to="/change-requests" replace />} />
           </Route>
 
-          {/* Client Protected Portal Routes */}
-          <Route path="/client" element={<DashboardLayout expectedRole="client" />}>
-            <Route index element={<Navigate to="/client/dashboard" replace />} />
-            <Route path="dashboard" element={<ClientDashboard />} />
-            <Route path="proposals" element={<ClientProposals />} />
-            <Route path="proposals/:id" element={<ProposalDetail />} />
-            <Route path="deal-rooms" element={<DealRooms />} />
-            <Route path="deal-rooms/:id" element={<DealRoomDetail />} />
-            <Route path="contracts" element={<ContractVerification />} />
-            <Route path="change-requests" element={<ChangeRequests />} />
-            <Route path="subscription" element={<Subscriptions />} />
-            <Route path="settings" element={<Settings />} />
-          </Route>
-
-          {/* Fallback Catch-All */}
+          {/* Catch-all fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>

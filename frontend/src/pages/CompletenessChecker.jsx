@@ -1,406 +1,218 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import {
   Sparkles,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
   HelpCircle,
-  RefreshCw,
+  ShieldAlert,
+  ArrowRight,
   FileText,
-  Shield,
-  ArrowRight
+  RefreshCw,
 } from 'lucide-react';
-import { api } from '../services/api';
+import { dealforgeApi } from '../services/dealforgeApi';
 import { useToast } from '../context/ToastContext';
-import Breadcrumb from '../components/Breadcrumb';
 
 export default function CompletenessChecker() {
   const [searchParams] = useSearchParams();
-  const proposalIdParam = searchParams.get('proposalId');
+  const initialPropId = searchParams.get('proposalId');
   const { showToast } = useToast();
 
   const [proposals, setProposals] = useState([]);
-  const [selectedProposalId, setSelectedProposalId] = useState(proposalIdParam || '');
-  const [customText, setCustomText] = useState('');
-  const [useCustom, setUseCustom] = useState(false);
-
+  const [selectedPropId, setSelectedPropId] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
-  const [discoveryQuestions, setDiscoveryQuestions] = useState(null);
 
   useEffect(() => {
-    async function loadProposals() {
+    async function load() {
       try {
-        const res = await api.getProposals();
-        if (res.success && res.data?.proposals) {
-          setProposals(res.data.proposals);
-          if (!selectedProposalId && res.data.proposals.length > 0) {
-            setSelectedProposalId(res.data.proposals[0].id);
-          }
+        const list = await dealforgeApi.getProposals();
+        setProposals(list || []);
+        if (list.length > 0) {
+          const toSelect = initialPropId || list[0].id;
+          setSelectedPropId(toSelect);
+          runAnalysisFor(toSelect, list);
         }
       } catch (e) {
         console.error(e);
       }
     }
-    loadProposals();
-  }, []);
+    load();
+  }, [initialPropId]);
 
-  // Run analysis automatically if proposalIdParam was passed
-  useEffect(() => {
-    if (proposalIdParam) {
-      handleAnalyze(proposalIdParam);
-    }
-  }, [proposalIdParam]);
+  const runAnalysisFor = async (propId, listToUse) => {
+    const pList = listToUse || proposals;
+    const prop = pList.find((p) => p.id === propId || p.code === propId);
+    if (!prop) return;
 
-  const handleAnalyze = async (overrideId = null) => {
-    const idToUse = overrideId || selectedProposalId;
     setAnalyzing(true);
     setResult(null);
-    setDiscoveryQuestions(null);
 
     try {
-      let res;
-      let qRes;
-      if (useCustom) {
-        if (!customText.trim()) {
-          showToast('Please enter proposal text to evaluate.', 'error');
-          setAnalyzing(false);
-          return;
-        }
-        res = await api.checkProposalCompleteness('ad-hoc', {
-          project_title: 'Custom Proposal Draft',
-          description: customText,
-          scope: customText,
-          deliverables: [],
-          price: 50000,
-          timeline: '',
-          payment_milestones: [],
-          terms: customText,
-        });
-
-        try {
-          qRes = await api.generateProposalQuestions({
-            description: customText,
-            projectTitle: 'Custom Proposal Draft',
-          });
-        } catch (e) {}
-      } else {
-        if (!idToUse) {
-          showToast('Please select a proposal to audit.', 'error');
-          setAnalyzing(false);
-          return;
-        }
-        res = await api.checkProposalCompleteness(idToUse);
-        try {
-          qRes = await api.getProposalQuestionsById(idToUse);
-        } catch (e) {}
-      }
-
-      if (res.success && res.data) {
-        setResult(res.data);
-        if (qRes?.success && qRes?.data?.questions) {
-          setDiscoveryQuestions(qRes.data);
-        }
-        showToast('Completeness audit complete!', 'success');
-      }
-    } catch (err) {
-      showToast(err.message || 'Analysis failed', 'error');
+      const data = await dealforgeApi.checkProposalCompleteness(prop);
+      setResult(data);
+    } catch (e) {
+      showToast('Completeness audit failed', 'error');
     } finally {
       setAnalyzing(false);
     }
   };
 
-  const getScoreColor = (score) => {
-    if (score >= 80) return 'var(--status-success)';
-    if (score >= 50) return 'var(--status-warning)';
-    return 'var(--status-error)';
+  const handleSelectChange = (e) => {
+    const id = e.target.value;
+    setSelectedPropId(id);
+    runAnalysisFor(id);
   };
 
-  return (
-    <div>
-      <Breadcrumb items={[{ label: 'Agency Dashboard', to: '/agency/dashboard' }, { label: 'AI Completeness Checker' }]} />
+  const currentProposal = proposals.find((p) => p.id === selectedPropId);
 
-      <div style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <Sparkles size={24} color="var(--primary-blue)" />
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--deep-navy)' }}>
-            AI Requirement Completeness Checker
+  return (
+    <div className="space-y-6 max-w-[1080px]">
+      {/* Header */}
+      <div>
+        <div className="flex items-center gap-2 mb-1">
+          <Sparkles size={22} className="text-teal-700" />
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Requirement Completeness Checker
           </h1>
         </div>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-          Deep semantic auditing across 12 commercial dimensions before client dispatch. Detects missing scope, unclear terms, and cash-flow risks.
+        <p className="text-xs sm:text-sm text-slate-600">
+          Advisory AI analysis inspecting project proposals for vague scope clauses, missing milestones, and unmitigated commercial risks.
         </p>
       </div>
 
-      {/* Proposal Selector Card */}
-      <div className="card" style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${!useCustom ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setUseCustom(false)}
-            >
-              Select Existing Proposal
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${useCustom ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setUseCustom(true)}
-            >
-              Test Custom Scope Text
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => handleAnalyze()}
-            disabled={analyzing}
-          >
-            {analyzing ? (
-              <>
-                <RefreshCw size={16} className="spin" /> Auditing Proposal...
-              </>
-            ) : (
-              <>
-                <Sparkles size={16} /> Run Completeness Audit
-              </>
-            )}
-          </button>
+      {/* Advisory Disclaimer Notice */}
+      <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
+        <ShieldAlert size={16} className="text-slate-500 mt-0.5 shrink-0" />
+        <div>
+          <strong className="text-slate-800">Advisory Disclaimer:</strong> Completeness analysis provides heuristic scope suggestions and clarity benchmarks. It does not constitute formal legal counsel or guarantee dispute indemnity.
         </div>
-
-        {!useCustom ? (
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Choose Proposal to Audit
-            </label>
-            <select
-              value={selectedProposalId}
-              onChange={(e) => setSelectedProposalId(e.target.value)}
-              disabled={analyzing}
-            >
-              {proposals.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.project_title} — ${Number(p.price).toLocaleString()} ({p.status})
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Paste Proposal or Scope Text to Test (e.g. "Develop a website for the client for ₹50,000")
-            </label>
-            <textarea
-              rows={4}
-              value={customText}
-              onChange={(e) => setCustomText(e.target.value)}
-              placeholder="Paste any proposal draft text here to test AI completeness detection..."
-            />
-          </div>
-        )}
       </div>
 
-      {/* Loading Animation */}
-      {analyzing && (
-        <div className="card" style={{ textAlign: 'center', padding: '3.5rem 1rem' }}>
-          <Sparkles size={48} color="var(--primary-blue)" style={{ margin: '0 auto 1.5rem', animation: 'spin 2s linear infinite' }} />
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--deep-navy)', marginBottom: '0.5rem' }}>
-            Analyzing Commercial Dimensions...
-          </h3>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-            Scanning deliverables, milestones, revision caps, IP transfer clauses, and technical boundaries.
-          </p>
+      {/* Selector & Actions */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex-1 min-w-[280px]">
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Target Commercial Proposal
+          </label>
+          <select
+            value={selectedPropId}
+            onChange={handleSelectChange}
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-slate-900 bg-white"
+          >
+            {proposals.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} ({p.code}) — ₹{Number(p.totalValueINR || p.price || 0).toLocaleString()}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
 
-      {/* Analysis Results Display */}
-      {result && !analyzing && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-          {/* Top Score Summary Banner */}
-          <div className="card" style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '2rem',
-            alignItems: 'center',
-            backgroundColor: '#FFFFFF',
-            borderTop: `4px solid ${getScoreColor(result.score)}`
-          }}>
-            <div style={{ textAlign: 'center' }}>
-              <div
-                className="score-circle"
-                style={{
-                  borderColor: getScoreColor(result.score),
-                  color: getScoreColor(result.score),
-                }}
-              >
-                <span style={{ fontSize: '2.25rem', fontWeight: 800, lineHeight: 1 }}>{result.score}</span>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>/ 100</span>
+        <button
+          type="button"
+          onClick={() => runAnalysisFor(selectedPropId)}
+          disabled={analyzing}
+          className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 shadow-xs"
+        >
+          <RefreshCw size={14} className={analyzing ? 'animate-spin' : ''} />
+          <span>{analyzing ? 'Auditing Proposal...' : 'Re-run Analysis'}</span>
+        </button>
+      </div>
+
+      {/* Analysis Results View */}
+      {result && (
+        <div className="space-y-6">
+          {/* Score Header Card */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-6">
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                Overall Completeness Readiness
+              </span>
+              <div className="text-base font-bold text-slate-900">
+                {currentProposal?.title}
               </div>
-              <div style={{ fontWeight: 700, fontSize: '0.9375rem', marginTop: '0.75rem' }}>
-                {result.isComplete ? 'High Completeness' : 'Requires Enhancement'}
+              <div className="text-xs text-slate-500">
+                Status: <strong className="text-teal-700">{result.status}</strong> • Audited at {new Date(result.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
 
-            <div style={{ gridColumn: 'span 2' }}>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.5rem', color: 'var(--deep-navy)' }}>
-                Audit Verdict & Overview
-              </h3>
-              <p style={{ fontSize: '0.875rem', lineHeight: 1.6, color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                {result.score >= 80
-                  ? 'The proposal demonstrates strong commercial coverage across project objectives, deliverables, timeline, and terms. You are ready to dispatch.'
-                  : 'Critical commercial safeguards are missing. Addressing the recommendations below will reduce scope disputes and cash-flow exposure.'}
-              </p>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                backgroundColor: 'var(--bg-subtle)',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)'
-              }}>
-                <Shield size={14} />
-                Engine: <strong>{result.engine}</strong> • {result.advisoryNotice}
-              </div>
+            <div className="flex items-baseline gap-2 font-mono tabular-nums">
+              <span className="text-5xl font-bold text-slate-900">{result.score}</span>
+              <span className="text-base text-slate-400">/ 100</span>
             </div>
           </div>
 
-          {/* Missing Info & Risks 2-Column Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
-            {/* Missing Info Panel */}
-            <div className="card" style={{ borderLeft: '4px solid var(--status-error)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                <XCircle size={20} color="var(--status-error)" />
-                <h3 className="card-title">Missing Information Identified</h3>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Missing Information Flags */}
+            <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                <AlertTriangle size={16} className="text-amber-700" />
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
+                  Identified Gaps ({result.missingItems?.length || 0})
+                </h3>
               </div>
-              {result.missingInformation && result.missingInformation.length > 0 ? (
-                <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.625rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                  {result.missingInformation.map((item, idx) => (
-                    <li key={idx} style={{ lineHeight: 1.5 }}>{item}</li>
+
+              {result.missingItems?.length === 0 ? (
+                <div className="text-xs text-slate-500 py-4 text-center">
+                  No critical information omissions detected.
+                </div>
+              ) : (
+                <ul className="space-y-2.5 text-xs">
+                  {result.missingItems.map((item, i) => (
+                    <li key={i} className="flex items-start gap-2 p-2.5 rounded bg-amber-50/50 border border-amber-100 text-amber-900">
+                      <span className="font-mono font-bold text-amber-700 shrink-0">•</span>
+                      <span>{item}</span>
+                    </li>
                   ))}
                 </ul>
-              ) : (
-                <p style={{ color: 'var(--status-success)', fontSize: '0.875rem', fontWeight: 600 }}>
-                  ✓ All essential core contract elements are present!
-                </p>
               )}
             </div>
 
-            {/* Identified Risks Panel */}
-            <div className="card" style={{ borderLeft: '4px solid var(--status-warning)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                <AlertTriangle size={20} color="var(--status-warning)" />
-                <h3 className="card-title">Potential Commercial & Delivery Risks</h3>
+            {/* Unclear Language Flags */}
+            <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                <HelpCircle size={16} className="text-teal-700" />
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
+                  Ambiguous Clauses ({result.vagueClauses?.length || 0})
+                </h3>
               </div>
-              {result.risks && result.risks.length > 0 ? (
-                <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.625rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                  {result.risks.map((risk, idx) => (
-                    <li key={idx} style={{ lineHeight: 1.5 }}>{risk}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p style={{ color: 'var(--status-success)', fontSize: '0.875rem', fontWeight: 600 }}>
-                  ✓ No high-severity delivery or payment risks identified.
-                </p>
-              )}
-            </div>
-          </div>
 
-          {/* Actionable Recommendations & Client Questions */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
-            <div className="card">
-              <h3 className="card-title" style={{ marginBottom: '1rem' }}>Actionable Improvements</h3>
-              <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.625rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                {(result.suggestedImprovements || []).map((imp, idx) => (
-                  <li key={idx} style={{ lineHeight: 1.5 }}>{imp}</li>
+              <ul className="space-y-2.5 text-xs">
+                {result.vagueClauses.map((clause, i) => (
+                  <li key={i} className="flex items-start gap-2 p-2.5 rounded bg-slate-50 border border-slate-100 text-slate-700">
+                    <span className="font-mono font-bold text-teal-700 shrink-0">•</span>
+                    <span>{clause}</span>
+                  </li>
                 ))}
               </ul>
             </div>
-
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 className="card-title">AI Discovery Probing Questions</h3>
-                {discoveryQuestions && (
-                  <span className="badge badge-info" style={{ fontSize: '0.6875rem' }}>
-                    {discoveryQuestions.questionCount} Questions
-                  </span>
-                )}
-              </div>
-
-              {discoveryQuestions ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {discoveryQuestions.questions.map((q, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        padding: '0.625rem 0.75rem',
-                        border: '1px solid var(--border-light)',
-                        borderRadius: 'var(--radius-sm)',
-                        backgroundColor: 'var(--bg-subtle)'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                        <span style={{ fontWeight: 700, fontSize: '0.8125rem', color: 'var(--deep-navy)' }}>
-                          {idx + 1}. {q.question}
-                        </span>
-                        <span className={`badge ${
-                          q.priority === 'Critical' ? 'badge-error' :
-                          q.priority === 'High' ? 'badge-warning' : 'badge-info'
-                        }`} style={{ fontSize: '0.625rem', flexShrink: 0 }}>
-                          {q.priority}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                        <strong>{q.category}</strong>: <em>Why ask: {q.rationale}</em>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <ul style={{ paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.625rem', fontSize: '0.875rem', color: 'var(--text-main)' }}>
-                  {(result.recommendedQuestions || []).map((q, idx) => (
-                    <li key={idx} style={{ lineHeight: 1.5 }}>{q}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
           </div>
 
-          {/* Detailed 12-Category Checklist Table */}
-          <div className="card">
-            <h3 className="card-title" style={{ marginBottom: '1rem' }}>12-Dimensional Category Checklist</h3>
-            <div className="table-container">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Category</th>
-                    <th>Status</th>
-                    <th>Score Earned</th>
-                    <th>Auditor Assessment</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(result.categories || []).map((cat, i) => (
-                    <tr key={i}>
-                      <td style={{ fontWeight: 700, fontSize: '0.875rem' }}>{cat.name}</td>
-                      <td>
-                        <span className={`badge ${
-                          cat.status === 'Complete' ? 'badge-success' :
-                          cat.status === 'Needs Detail' ? 'badge-warning' : 'badge-error'
-                        }`}>
-                          {cat.status}
-                        </span>
-                      </td>
-                      <td style={{ fontWeight: 600 }}>{cat.score} pts</td>
-                      <td style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>{cat.feedback}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {/* Recommended Additions */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+              <CheckCircle2 size={16} className="text-emerald-700" />
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider font-mono">
+                Advisory Recommendations to Protect Agency Scope
+              </h3>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              {result.recommendations?.map((rec, i) => (
+                <div key={i} className="p-3 rounded-lg border border-slate-100 bg-slate-50/40 text-slate-800">
+                  {rec}
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <Link
+                to={`/proposals?id=${selectedPropId}`}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 hover:text-teal-700 transition-colors"
+              >
+                <span>Edit Proposal to Address Gaps</span>
+                <ArrowRight size={13} />
+              </Link>
             </div>
           </div>
         </div>

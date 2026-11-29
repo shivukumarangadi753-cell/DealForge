@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, ArrowRight, AlertCircle, Building2, User } from 'lucide-react';
+import { Shield, ArrowRight, Building2, User, Check, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -10,22 +10,24 @@ export default function Register() {
   const navigate = useNavigate();
 
   const [role, setRole] = useState('agency');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [companyName, setCompanyName] = useState('');
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    companyName: '',
+    password: '',
+    confirmPassword: '',
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !email || !password) {
+    if (!formData.name || !formData.email || !formData.companyName || !formData.password) {
       setError('Please fill in all required fields.');
       return;
     }
-
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
+    if (formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match.');
       return;
     }
 
@@ -34,198 +36,151 @@ export default function Register() {
 
     try {
       const user = await register({
-        name,
-        email,
-        password,
+        ...formData,
         role,
-        companyName: role === 'agency' ? companyName : undefined,
       });
-
-      showToast(`Account created! Welcome, ${user.name}`, 'success');
-      navigate(user.role === 'agency' ? '/agency/dashboard' : '/client/dashboard');
+      showToast(`Welcome to DEALFORGE, ${user.name}!`, 'success');
+      navigate(user.role === 'agency' ? '/dashboard' : '/client');
     } catch (err) {
-      setError(err.message || 'Registration failed');
+      setError(err.message || 'Registration failed.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'var(--bg-app)',
-      padding: '2rem 1rem'
-    }}>
-      <div className="card" style={{ width: '100%', maxWidth: '480px', padding: '2.25rem' }}>
-        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-          <div className="brand-icon" style={{ margin: '0 auto 1rem', width: '44px', height: '44px' }}>
-            <Shield size={24} />
-          </div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--deep-navy)', marginBottom: '0.25rem' }}>
-            Create DEALFORGE Account
-          </h2>
-          <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-            Join the unified IT agreement & collaboration network
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#FAFAFA] flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+        <Link to="/" className="text-2xl font-bold tracking-tight text-slate-900 inline-block mb-2">
+          DEALFORGE
+        </Link>
+        <h2 className="text-xl font-bold tracking-tight text-slate-900">
+          Create Your DEALFORGE Workspace
+        </h2>
+        <p className="mt-1 text-xs text-slate-600">
+          Join leading IT agencies and enterprise clients in structured agreement governance.
+        </p>
+      </div>
 
-        {/* Role Selection Tabs */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: '0.5rem',
-          padding: '0.25rem',
-          backgroundColor: 'var(--bg-subtle)',
-          borderRadius: 'var(--radius-md)',
-          marginBottom: '1.5rem',
-          border: '1px solid var(--border-light)'
-        }}>
-          <button
-            type="button"
-            onClick={() => setRole('agency')}
-            style={{
-              padding: '0.625rem',
-              borderRadius: 'var(--radius-sm)',
-              fontWeight: 600,
-              fontSize: '0.8125rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              backgroundColor: role === 'agency' ? '#FFFFFF' : 'transparent',
-              color: role === 'agency' ? 'var(--primary-blue)' : 'var(--text-secondary)',
-              boxShadow: role === 'agency' ? 'var(--shadow-sm)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <Building2 size={16} />
-            IT Agency
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole('client')}
-            style={{
-              padding: '0.625rem',
-              borderRadius: 'var(--radius-sm)',
-              fontWeight: 600,
-              fontSize: '0.8125rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              backgroundColor: role === 'client' ? '#FFFFFF' : 'transparent',
-              color: role === 'client' ? 'var(--teal-accent)' : 'var(--text-secondary)',
-              boxShadow: role === 'client' ? 'var(--shadow-sm)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <User size={16} />
-            Client Business
-          </button>
-        </div>
-
-        {error && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.75rem',
-            backgroundColor: 'var(--status-error-bg)',
-            color: 'var(--status-error)',
-            borderRadius: 'var(--radius-sm)',
-            fontSize: '0.8125rem',
-            marginBottom: '1.25rem'
-          }}>
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.125rem' }}>
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
+        <div className="bg-white py-8 px-6 sm:px-10 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+          {/* Account Role Selector */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Full Name
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
+              Select Account Type
             </label>
-            <input
-              type="text"
-              placeholder="e.g. Aarav Mehta"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={loading}
-              required
-            />
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setRole('agency')}
+                className={`py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  role === 'agency'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Building2 size={13} />
+                <span>Agency Account</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('client')}
+                className={`py-2 px-3 rounded-md transition-all flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  role === 'client'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <User size={13} />
+                <span>Client Account</span>
+              </button>
+            </div>
           </div>
 
-          {role === 'agency' && (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-                Agency / Company Name
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Nexus Cloud Technologies"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                disabled={loading}
-                required={role === 'agency'}
-              />
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+              <AlertCircle size={15} />
+              <span>{error}</span>
             </div>
           )}
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Email Address
-            </label>
-            <input
-              type="email"
-              placeholder="name@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Full Name *</label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="Aarav Mehta"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-900"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Company / Organization *</label>
+              <input
+                type="text"
+                value={formData.companyName}
+                onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
+                placeholder="Apex Software Studio"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-900"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Work Email *</label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="name@company.com"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-900"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Password *</label>
+              <input
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="••••••••"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-900"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Confirm Password *</label>
+              <input
+                type="password"
+                value={formData.confirmPassword}
+                onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                placeholder="••••••••"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-900"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
               disabled={loading}
-              required
-            />
+              className="w-full py-2.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50 transition-colors flex items-center justify-center gap-2 shadow-xs"
+            >
+              <span>{loading ? 'Creating Account...' : 'Complete Registration'}</span>
+              <ArrowRight size={14} />
+            </button>
+          </form>
+
+          <div className="text-center pt-4 border-t border-slate-100 text-xs text-slate-500">
+            Already have an account?{' '}
+            <Link to="/login" className="font-semibold text-teal-700 hover:underline">
+              Sign in
+            </Link>
           </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Password (min. 8 characters)
-            </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={loading}
-              required
-              minLength={8}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ width: '100%', marginTop: '0.5rem' }}
-            disabled={loading}
-          >
-            {loading ? 'Creating Account...' : `Register as ${role === 'agency' ? 'Agency' : 'Client'}`} <ArrowRight size={16} />
-          </button>
-        </form>
-
-        <div style={{
-          marginTop: '1.75rem',
-          textAlign: 'center',
-          fontSize: '0.8125rem',
-          color: 'var(--text-secondary)',
-          borderTop: '1px solid var(--border-light)',
-          paddingTop: '1.25rem'
-        }}>
-          Already have an account?{' '}
-          <Link to="/login" style={{ fontWeight: 600 }}>
-            Sign In
-          </Link>
         </div>
       </div>
     </div>

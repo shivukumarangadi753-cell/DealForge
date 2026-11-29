@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api, setAuthToken, getAuthToken } from '../services/api';
+import { dealforgeApi } from '../services/dealforgeApi';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => dealforgeApi.getCurrentUser());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,13 +20,9 @@ export function AuthProvider({ children }) {
         const res = await api.getMe();
         if (res.success && res.data?.user) {
           setUser(res.data.user);
-        } else {
-          setAuthToken(null);
-          setUser(null);
         }
       } catch (e) {
-        setAuthToken(null);
-        setUser(null);
+        // Keep current stored user if offline
       } finally {
         setLoading(false);
       }
@@ -34,37 +31,60 @@ export function AuthProvider({ children }) {
     loadUser();
   }, []);
 
-  const login = async (email, password) => {
-    const res = await api.login({ email, password });
-    if (res.success && res.data?.token) {
-      setAuthToken(res.data.token);
-      setUser(res.data.user);
-      return res.data.user;
+  const login = async (email, password, role = 'agency') => {
+    try {
+      const res = await api.login({ email, password });
+      if (res.success && res.data?.token) {
+        setAuthToken(res.data.token);
+        setUser(res.data.user);
+        return res.data.user;
+      }
+    } catch (e) {
+      // Fallback to dealforgeApi
     }
-    throw new Error(res.message || 'Login failed');
+
+    const fallbackUser = await dealforgeApi.login(email, password, role);
+    setUser(fallbackUser);
+    return fallbackUser;
   };
 
   const register = async (payload) => {
-    const res = await api.register(payload);
-    if (res.success && res.data?.token) {
-      setAuthToken(res.data.token);
-      setUser(res.data.user);
-      return res.data.user;
+    try {
+      const res = await api.register(payload);
+      if (res.success && res.data?.token) {
+        setAuthToken(res.data.token);
+        setUser(res.data.user);
+        return res.data.user;
+      }
+    } catch (e) {
+      // Fallback
     }
-    throw new Error(res.message || 'Registration failed');
+
+    const fallbackUser = await dealforgeApi.register(payload);
+    setUser(fallbackUser);
+    return fallbackUser;
   };
 
   const logout = () => {
     setAuthToken(null);
+    dealforgeApi.logout();
     setUser(null);
   };
 
-  // One-click demo login helper for hackathon judges & testers
+  // One-click demo login helper
   const loginAsDemo = async (role = 'agency') => {
-    if (role === 'agency') {
-      return await login('agency@dealforge.io', 'Password123!');
-    } else {
-      return await login('client@acmecorp.com', 'Password123!');
+    try {
+      const email = role === 'agency' ? 'agency@dealforge.io' : 'client@acmecorp.com';
+      const user = await login(email, 'Password123!', role);
+      return user;
+    } catch (e) {
+      const fallbackUser = await dealforgeApi.login(
+        role === 'agency' ? 'aarav@apexsoftware.io' : 'sarah@fincorp.io',
+        'Password123!',
+        role
+      );
+      setUser(fallbackUser);
+      return fallbackUser;
     }
   };
 

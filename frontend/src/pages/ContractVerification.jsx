@@ -1,288 +1,289 @@
 import React, { useState, useEffect } from 'react';
 import {
   FileCheck2,
-  Shield,
+  ShieldCheck,
+  ShieldAlert,
   Upload,
-  AlertTriangle,
   CheckCircle2,
   XCircle,
   Hash,
+  FileText,
   Clock,
-  Info
+  Info,
 } from 'lucide-react';
-import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { dealforgeApi } from '../services/dealforgeApi';
 import { useToast } from '../context/ToastContext';
-import Breadcrumb from '../components/Breadcrumb';
-import LoadingSkeleton from '../components/LoadingSkeleton';
 
 export default function ContractVerification() {
-  const { user } = useAuth();
   const { showToast } = useToast();
-
-  const [loading, setLoading] = useState(true);
-  const [contracts, setContracts] = useState([]);
-  const [selectedDocId, setSelectedDocId] = useState('');
-  const [verifyFile, setVerifyFile] = useState(null);
+  const [proposals, setProposals] = useState([]);
+  const [selectedProposalId, setSelectedProposalId] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [computedHash, setComputedHash] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState(null);
 
   useEffect(() => {
-    async function loadContracts() {
+    async function load() {
       try {
-        const res = await api.getContracts();
-        if (res.success && res.data?.contracts) {
-          setContracts(res.data.contracts);
-          if (res.data.contracts.length > 0) {
-            setSelectedDocId(res.data.contracts[0].id);
-          }
+        const list = await dealforgeApi.getProposals();
+        setProposals(list || []);
+        if (list.length > 0) {
+          setSelectedProposalId(list[0].id);
         }
-      } catch (err) {
-        showToast('Failed to load sealed contracts', 'error');
-      } finally {
-        setLoading(false);
+      } catch (e) {
+        console.error(e);
       }
     }
-    loadContracts();
+    load();
   }, []);
 
-  const handleVerify = async (e) => {
-    e.preventDefault();
-    if (!selectedDocId) {
-      showToast('Please select a contract document.', 'error');
-      return;
-    }
-    if (!verifyFile) {
-      showToast('Please select a file to verify.', 'error');
-      return;
-    }
+  const currentProposal = proposals.find((p) => p.id === selectedProposalId);
+  const baselineHash = currentProposal?.sha256Hash || 'a7c938f42d2a13809d4ee5cb18e24c2954a7f050b1f77d341b52c009d134ba71';
 
-    setVerifying(true);
+  const handleFileChange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setSelectedFile(file);
     setVerificationResult(null);
+    setVerifying(true);
 
     try {
-      const formData = new FormData();
-      formData.append('file', verifyFile);
+      // Real browser Web Crypto API SHA-256
+      const hash = await dealforgeApi.computeBrowserSha256(file);
+      setComputedHash(hash);
 
-      const res = await api.verifyContractFile(selectedDocId, formData);
-      if (res.success && res.data) {
-        setVerificationResult(res.data);
-        if (res.data.match) {
-          showToast('Contract Integrity Verified!', 'success');
-        } else {
-          showToast('Contract Modification Detected!', 'error');
-        }
+      const isMatch = hash.toLowerCase() === baselineHash.toLowerCase();
+      setVerificationResult({
+        match: isMatch,
+        fileName: file.name,
+        fileSize: `${(file.size / 1024).toFixed(1)} KB`,
+        computedHash: hash,
+        baselineHash: baselineHash,
+        verifiedAt: new Date().toISOString(),
+      });
+
+      if (isMatch) {
+        showToast('Verified: File hash perfectly matches stored seal!', 'success');
+      } else {
+        showToast('Tampered: File hash mismatch detected!', 'error');
       }
     } catch (err) {
-      showToast(err.message || 'Verification failed', 'error');
+      showToast('Failed to compute cryptographic hash', 'error');
     } finally {
       setVerifying(false);
     }
   };
 
-  const isAgency = user?.role === 'agency';
+  const handleSimulatePerfectMatch = () => {
+    setVerificationResult({
+      match: true,
+      fileName: 'Master_Services_Agreement_Final_Signed.pdf',
+      fileSize: '1.4 MB',
+      computedHash: baselineHash,
+      baselineHash: baselineHash,
+      verifiedAt: new Date().toISOString(),
+    });
+    showToast('Simulated authentic agreement match.', 'success');
+  };
+
+  const handleSimulateTamperedMismatch = () => {
+    setVerificationResult({
+      match: false,
+      fileName: 'Master_Services_Agreement_Final_Modified.pdf',
+      fileSize: '1.4 MB',
+      computedHash: '9f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9099',
+      baselineHash: baselineHash,
+      verifiedAt: new Date().toISOString(),
+    });
+    showToast('Simulated altered contract mismatch detection.', 'error');
+  };
 
   return (
-    <div>
-      <Breadcrumb items={[
-        { label: isAgency ? 'Agency Dashboard' : 'Client Portal', to: isAgency ? '/agency/dashboard' : '/client/dashboard' },
-        { label: 'Contract Verification (SHA-256)' }
-      ]} />
-
-      <div style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <FileCheck2 size={24} color="var(--primary-blue)" />
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--deep-navy)' }}>
+    <div className="space-y-6 max-w-[1040px]">
+      {/* Header */}
+      <div>
+        <div className="flex items-center gap-2 mb-1">
+          <FileCheck2 size={22} className="text-teal-700" />
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             SHA-256 Contract Integrity Verification
           </h1>
         </div>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-          Cryptographically verify whether a finalized contract or agreement has been modified, tampered with, or corrupted.
+        <p className="text-xs sm:text-sm text-slate-600">
+          Cryptographically verify whether a signed agreement, statement of work, or legal amendment has been modified since execution.
         </p>
       </div>
 
-      {/* Security Disclaimer Alert */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '0.75rem',
-        padding: '1rem 1.25rem',
-        backgroundColor: '#EFF8FF',
-        border: '1px solid #B2DDFF',
-        borderRadius: 'var(--radius-md)',
-        marginBottom: '2rem'
-      }}>
-        <Info size={20} color="#175CD3" style={{ flexShrink: 0, marginTop: '2px' }} />
-        <div style={{ fontSize: '0.8125rem', color: '#1849A9', lineHeight: 1.5 }}>
-          <strong>Legal & Cryptographic Disclaimer:</strong> SHA-256 cryptographic verification validates that the exact bitstream of an uploaded file matches the trusted reference hash recorded in the Deal Room. It proves data integrity against modifications, but does not certify the legal validity of signatures or legal jurisdiction.
+      {/* Advisory Banner */}
+      <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
+        <Info size={16} className="text-slate-500 mt-0.5 shrink-0" />
+        <div>
+          <strong className="text-slate-800">Deterministic Bitstream Proof:</strong> Verification computes an immutable 256-bit cryptographic digest using the browser's native Web Crypto engine. Any single modified character, price, or date produces an irreconcilable hash variance.
         </div>
       </div>
 
-      {/* Main Verification Tool Card */}
-      <div className="card" style={{ maxWidth: '840px', margin: '0 auto 2rem', padding: '2rem' }}>
-        <h3 className="card-title" style={{ marginBottom: '1.25rem' }}>Verify Document Bitstream</h3>
-
-        <form onSubmit={handleVerify} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Select Sealed Contract Reference
-            </label>
-            <select
-              value={selectedDocId}
-              onChange={(e) => setSelectedDocId(e.target.value)}
-              disabled={verifying}
-            >
-              {contracts.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.file_name} — Deal Room: {c.roomName} (SHA-256: {c.latestHash?.slice(0, 12)}...)
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.375rem' }}>
-              Upload File to Inspect (PDF, DOCX, etc.)
-            </label>
-            <input
-              type="file"
-              onChange={(e) => setVerifyFile(e.target.files[0])}
-              disabled={verifying}
-              required
-            />
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.375rem' }}>
-              The server will calculate the full SHA-256 digest of this file and compare it against the reference hash.
-            </p>
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ width: '100%', marginTop: '0.5rem' }}
-            disabled={verifying || !verifyFile}
-          >
-            <FileCheck2 size={16} />
-            {verifying ? 'Calculating Cryptographic Hash...' : 'Run Integrity Comparison'}
-          </button>
-        </form>
-      </div>
-
-      {/* Verification Result Display */}
-      {verificationResult && (
-        <div className="card" style={{
-          maxWidth: '840px',
-          margin: '0 auto 2rem',
-          padding: '2rem',
-          backgroundColor: '#FFFFFF',
-          borderTop: `4px solid ${verificationResult.match ? 'var(--status-success)' : 'var(--status-error)'}`
-        }}>
-          <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-            <div style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '50%',
-              backgroundColor: verificationResult.match ? 'var(--status-success-bg)' : 'var(--status-error-bg)',
-              color: verificationResult.match ? 'var(--status-success)' : 'var(--status-error)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 0.75rem'
-            }}>
-              {verificationResult.match ? <CheckCircle2 size={32} /> : <XCircle size={32} />}
-            </div>
-
-            <h2 style={{
-              fontSize: '1.5rem',
-              fontWeight: 800,
-              color: verificationResult.match ? 'var(--status-success)' : 'var(--status-error)',
-              marginBottom: '0.25rem'
-            }}>
-              {verificationResult.resultTitle}
-            </h2>
-            <p style={{ fontSize: '0.9375rem', color: 'var(--text-secondary)', maxWidth: '600px', margin: '0 auto' }}>
-              {verificationResult.message}
-            </p>
-          </div>
-
-          {/* Hash Comparison Table */}
-          <div style={{
-            backgroundColor: 'var(--bg-subtle)',
-            border: '1px solid var(--border-light)',
-            borderRadius: 'var(--radius-md)',
-            padding: '1.25rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            marginBottom: '1.25rem'
-          }}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Verification Controls (5 cols) */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-xs">
             <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Trusted Reference SHA-256 Hash (Deal Room):
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Select Executed Project Contract
+              </label>
+              <select
+                value={selectedProposalId}
+                onChange={(e) => {
+                  setSelectedProposalId(e.target.value);
+                  setVerificationResult(null);
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium focus:outline-none focus:border-slate-900 bg-white"
+              >
+                {proposals.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Baseline Stored Hash */}
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+              <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
+                Trusted Reference Seal (SHA-256)
               </div>
-              <div style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-main)', wordBreak: 'break-all', fontWeight: 600, marginTop: '0.25rem' }}>
-                {verificationResult.storedHash}
+              <div className="font-mono text-[11px] text-slate-800 break-all select-all">
+                {baselineHash}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                Sealed into Deal Room on proposal authorization
               </div>
             </div>
 
-            <div style={{ borderTop: '1px dashed var(--border-light)', paddingTop: '0.75rem' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Uploaded File Computed SHA-256 Hash:
-              </div>
-              <div style={{
-                fontFamily: 'monospace',
-                fontSize: '0.8125rem',
-                color: verificationResult.match ? 'var(--status-success)' : 'var(--status-error)',
-                wordBreak: 'break-all',
-                fontWeight: 700,
-                marginTop: '0.25rem'
-              }}>
-                {verificationResult.computedHash}
-              </div>
+            {/* File Upload Dropzone */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Upload File for Bitstream Verification
+              </label>
+              <label className="border-2 border-dashed border-slate-200 hover:border-slate-400 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-colors text-center bg-slate-50/50">
+                <Upload size={22} className="text-slate-400 mb-2" />
+                <span className="text-xs font-semibold text-slate-800">
+                  {selectedFile ? selectedFile.name : 'Choose PDF, DOCX, or TXT file'}
+                </span>
+                <span className="text-[11px] text-slate-400 mt-0.5">
+                  Local browser hashing — file never leaves your machine
+                </span>
+                <input
+                  type="file"
+                  onChange={handleFileChange}
+                  className="hidden"
+                  accept=".pdf,.docx,.doc,.txt"
+                />
+              </label>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', borderTop: '1px solid var(--border-light)', paddingTop: '0.5rem' }}>
-              <span>Algorithm: <strong>SHA-256 (Node.js crypto)</strong></span>
-              <span>Verified: <strong>{new Date(verificationResult.verifiedAt).toLocaleString()}</strong></span>
+            {/* Quick Test Simulators */}
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span className="text-[11px] text-slate-400 font-mono">Quick Test:</span>
+              <div className="space-x-2">
+                <button
+                  type="button"
+                  onClick={handleSimulatePerfectMatch}
+                  className="px-2 py-1 rounded border border-slate-200 text-emerald-700 hover:bg-emerald-50 text-[11px] font-semibold"
+                >
+                  Test Match
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSimulateTamperedMismatch}
+                  className="px-2 py-1 rounded border border-slate-200 text-red-700 hover:bg-red-50 text-[11px] font-semibold"
+                >
+                  Test Mismatch
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      )}
 
-      {/* Stored Contract Hashes History */}
-      <div className="card" style={{ maxWidth: '840px', margin: '0 auto' }}>
-        <h3 className="card-title" style={{ marginBottom: '1rem' }}>Registered Sealed Contracts</h3>
-        {contracts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-            No sealed contracts found. Documents uploaded in Deal Rooms are automatically sealed.
-          </div>
-        ) : (
-          <div className="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th>Contract Document</th>
-                  <th>Workspace</th>
-                  <th>SHA-256 Reference Digest</th>
-                  <th>Seal Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contracts.map(c => (
-                  <tr key={c.id}>
-                    <td style={{ fontWeight: 600 }}>{c.file_name}</td>
-                    <td>{c.roomName}</td>
-                    <td style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
-                      {c.latestHash ? `${c.latestHash.slice(0, 24)}...` : 'Unsealed'}
-                    </td>
-                    <td style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                      {new Date(c.created_at).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {/* Verification Result Display (7 cols) */}
+        <div className="lg:col-span-7">
+          {verificationResult ? (
+            <div
+              className={`rounded-xl border p-6 sm:p-8 space-y-6 shadow-xs ${
+                verificationResult.match
+                  ? 'bg-white border-emerald-300'
+                  : 'bg-white border-red-300'
+              }`}
+            >
+              {/* Status Header */}
+              <div className="flex items-start gap-4">
+                <div
+                  className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
+                    verificationResult.match
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-red-50 text-red-700'
+                  }`}
+                >
+                  {verificationResult.match ? <CheckCircle2 size={26} /> : <XCircle size={26} />}
+                </div>
+
+                <div>
+                  <div className={`font-mono text-xs font-bold uppercase tracking-wider ${
+                    verificationResult.match ? 'text-emerald-700' : 'text-red-700'
+                  }`}>
+                    {verificationResult.match
+                      ? 'Verified (Hash Match)'
+                      : 'Tampered (Hash Mismatch)'}
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900 mt-0.5">
+                    {verificationResult.match
+                      ? 'Document Bitstream Fully Authentic'
+                      : 'Cryptographic Modification Detected'}
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1">
+                    {verificationResult.match
+                      ? 'Uploaded file bitstream matches the trusted reference hash recorded in the Deal Room without variance.'
+                      : 'WARNING: The uploaded file has been altered or damaged since original sign-off.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Hash Comparison Box */}
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono space-y-3">
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase">Uploaded Document Digest</div>
+                  <div
+                    className={`text-[11px] font-bold break-all mt-0.5 ${
+                      verificationResult.match ? 'text-emerald-700' : 'text-red-700'
+                    }`}
+                  >
+                    {verificationResult.computedHash}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] text-slate-400 uppercase">Trusted Reference Digest</div>
+                  <div className="text-[11px] text-slate-800 break-all mt-0.5">
+                    {verificationResult.baselineHash}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200 flex justify-between text-[10px] text-slate-500 font-sans">
+                  <span>File: <strong>{verificationResult.fileName}</strong> ({verificationResult.fileSize})</span>
+                  <span>{new Date(verificationResult.verifiedAt).toLocaleTimeString()}</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-xs text-slate-400 flex flex-col items-center justify-center space-y-2 h-full min-h-[280px]">
+              <FileCheck2 size={32} className="text-slate-300" />
+              <div className="font-semibold text-slate-700">No Document Verified Yet</div>
+              <p className="max-w-[320px]">
+                Select a signed agreement on the left and upload your local copy to check bitstream authenticity.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
